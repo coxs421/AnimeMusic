@@ -251,3 +251,14 @@ Se aplicó el diseño neón/anime de las tres imágenes que envió el usuario.
 - **Ilustraciones de fondo:** el personaje de las imágenes de referencia está horneado junto con los textos, así que no
   se pudo reutilizar como fondo; el fondo se dibuja con Compose y se usa la ilustración del ícono como mascota.
   Si el usuario entrega el personaje y el fondo como imágenes sueltas (PNG), se pueden integrar tal cual.
+
+
+## 13. Ajustes: sin archivo de audio y tiempo de escucha elegible (2026-12-06)
+
+- Se eliminó la opción "Identificar desde archivo" (menú, selector de archivos, `identifyFile` y `copyToCache`).
+  Ahora el reconocimiento es solo por micrófono. Las secciones anteriores que mencionan el archivo (límite de ~10 MB,
+  botón "Seleccionar archivo") quedan obsoletas.
+- Nuevo selector **TIEMPO DE ESCUCHA** en la pantalla de inicio (5, 10, 15 o 20 s). Se guarda en SharedPreferences
+  (`listen_seconds`, por defecto 20 s) y se aplica a la siguiente grabación. Solo se puede cambiar en reposo.
+- Nota: AudD indica que el endpoint estándar procesa unos 12 s de audio por solicitud; las opciones de 15 y 20 s podrían
+  no aportar más precisión que 10-12 s (sin verificar).

@@ -2,7 +2,6 @@ package com.ercris.animemusic
 
 import android.app.Application
 import android.content.Context
-import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,10 +36,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var token by mutableStateOf(prefs.getString("audd_token", "") ?: "")
         private set
 
+    /** Duraciones de escucha permitidas, en segundos. */
+    val listenOptions = listOf(5, 10, 15, 20)
+
+    /** Tiempo de escucha elegido por el usuario; se recuerda entre sesiones. */
+    var listenSeconds by mutableStateOf(
+        prefs.getInt("listen_seconds", 20).let { if (it in listenOptions) it else 20 }
+    )
+        private set
+
     private val recorder = Recorder(app)
     private val store = LibraryStore(app)
-    private val listenSeconds = 20
-    private val maxFileBytes = 10L * 1024 * 1024
 
     init {
         viewModelScope.launch {
@@ -53,16 +59,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("audd_token", token).apply()
     }
 
+    fun selectListenSeconds(seconds: Int) {
+        if (seconds !in listenOptions) return
+        listenSeconds = seconds
+        prefs.edit().putInt("listen_seconds", seconds).apply()
+    }
+
     private val busy get() = state is UiState.Listening || state is UiState.Searching
 
-    /** Identifica con el micrófono (20 s). */
+    /** Identifica con el micrófono durante [listenSeconds] segundos. */
     fun listen() {
         if (busy) return
         if (token.isBlank()) { state = UiState.Failure("Primero escribe tu token de AudD."); return }
         viewModelScope.launch {
             try {
                 recorder.start()
-                for (s in listenSeconds downTo 1) {
+                val total = listenSeconds
+                for (s in total downTo 1) {
                     state = UiState.Listening(s)
                     delay(1000)
                 }
@@ -79,38 +92,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Identifica a partir de un archivo de audio elegido por el usuario. */
-    fun identifyFile(uri: Uri) {
-        if (busy) return
-        if (token.isBlank()) { state = UiState.Failure("Primero escribe tu token de AudD."); return }
-        viewModelScope.launch {
-            try {
-                state = UiState.Searching("Leyendo archivo…")
-                val file = withContext(Dispatchers.IO) { copyToCache(uri) }
-                analyze(file)
-            } catch (e: Exception) {
-                state = UiState.Failure(e.message ?: "Error desconocido")
-            }
-        }
-    }
-
-    private fun copyToCache(uri: Uri): File {
-        val out = File(getApplication<Application>().cacheDir, "picked_audio")
-        val input = getApplication<Application>().contentResolver.openInputStream(uri)
-            ?: error("No se pudo abrir el archivo")
-        input.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
-        if (out.length() > maxFileBytes) {
-            out.delete()
-            error("El archivo es demasiado grande (máximo ~10 MB). Prueba con un fragmento más corto.")
-        }
-        return out
-    }
-
     private suspend fun analyze(file: File) {
         state = UiState.Searching("Identificando canción…")
         val song = withContext(Dispatchers.IO) { Api.identify(file, token) }
         if (song == null) {
-            state = UiState.NotFound("No se reconoció la canción. Acerca el teléfono a la fuente o prueba con otro fragmento.")
+            state = UiState.NotFound("No se reconoció la canción. Acerca el teléfono a la fuente o vuelve a intentarlo con más tiempo de escucha.")
             return
         }
 
