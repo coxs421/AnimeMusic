@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -104,7 +105,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { Api.identify(file, token) }
         } finally {
             // El audio solo existe para la consulta a AudD; no se conserva después.
-            withContext(Dispatchers.IO) { if (file.exists()) file.delete() }
+            withContext(NonCancellable + Dispatchers.IO) { if (file.exists()) file.delete() }
         }
         if (song == null) {
             state = UiState.NotFound("Tuvimos problemas para identificar tu canción, es probable que aún no la conozcamos, intenta otra vez.")
