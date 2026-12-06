@@ -129,8 +129,9 @@ private fun App(vm: MainViewModel) {
         if (vm.token.isBlank()) showToken = true else fileLauncher.launch(arrayOf("audio/*"))
     }
 
+    val isHome = !showLibrary && vm.state !is UiState.Result
     CompositionLocalProvider(LocalContentColor provides Color.White) {
-        SkyBackground {
+        SkyBackground(showTorii = isHome) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 val state = vm.state
                 when {
@@ -496,7 +497,7 @@ private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: (
                 InfoField("ARTISTA", r.song.artist) { Icon(Icons.Filled.Person, null, tint = Color(0xFF7FD0FF), modifier = Modifier.size(24.dp)) }
                 if (main != null) {
                     InfoField("ANIME", main.anime) { TvIcon(Modifier.size(24.dp)) }
-                    Column {
+                    Column(Modifier.padding(start = 34.dp)) {
                         Text("TIPO", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                         Spacer(Modifier.height(3.dp))
                         TypePill(main.type, main.sequence)

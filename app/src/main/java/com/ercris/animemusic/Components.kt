@@ -40,7 +40,11 @@ internal val Mint = Color(0xFF3DF2B0)
 
 /** Cielo nocturno: degradado, luna con brillo, pétalos y un torii tenue. */
 @Composable
-internal fun SkyBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+internal fun SkyBackground(
+    modifier: Modifier = Modifier,
+    showTorii: Boolean = false,
+    content: @Composable BoxScope.() -> Unit
+) {
     Box(
         modifier
             .fillMaxSize()
@@ -50,36 +54,37 @@ internal fun SkyBackground(modifier: Modifier = Modifier, content: @Composable B
                 val h = size.height
                 val moon = Offset(w * 0.84f, h * 0.13f)
 
-                // Brillo y disco de la luna
+                // Luna: brillo suave y disco apagado para que no compita con los textos
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(Color(0x66B9C8FF), Color.Transparent),
-                        center = moon, radius = w * 0.5f
+                        listOf(Color(0x33B9C8FF), Color.Transparent),
+                        center = moon, radius = w * 0.55f
                     ),
-                    radius = w * 0.5f, center = moon
+                    radius = w * 0.55f, center = moon
                 )
-                drawCircle(Color(0xFFDDE6FF).copy(alpha = 0.92f), radius = w * 0.12f, center = moon)
-                drawCircle(Color(0xFFB7C4F0).copy(alpha = 0.45f), radius = w * 0.025f, center = moon + Offset(-w * 0.03f, w * 0.02f))
+                drawCircle(Color(0xFFC9D6FF).copy(alpha = 0.22f), radius = w * 0.12f, center = moon)
+                drawCircle(Color(0xFF9FB0E8).copy(alpha = 0.12f), radius = w * 0.025f, center = moon + Offset(-w * 0.03f, w * 0.02f))
 
-                // Torii muy tenue bajo la luna
-                val toriiColor = Color(0xFF6B2D7F).copy(alpha = 0.28f)
-                val tx = w * 0.80f
-                val ty = h * 0.27f
-                val tw = w * 0.30f
-                drawRect(toriiColor, Offset(tx - tw / 2, ty), Size(tw, h * 0.012f))
-                drawRect(toriiColor, Offset(tx - tw * 0.42f, ty + h * 0.03f), Size(tw * 0.84f, h * 0.008f))
-                drawRect(toriiColor, Offset(tx - tw * 0.36f, ty), Size(w * 0.016f, h * 0.12f))
-                drawRect(toriiColor, Offset(tx + tw * 0.36f - w * 0.016f, ty), Size(w * 0.016f, h * 0.12f))
+                // Torii muy tenue, solo en la pantalla de inicio y en el borde derecho
+                if (showTorii) {
+                    val toriiColor = Color(0xFF6B2D7F).copy(alpha = 0.16f)
+                    val tx = w * 0.88f
+                    val ty = h * 0.60f
+                    val tw = w * 0.22f
+                    drawRect(toriiColor, Offset(tx - tw / 2, ty), Size(tw, h * 0.010f))
+                    drawRect(toriiColor, Offset(tx - tw * 0.42f, ty + h * 0.025f), Size(tw * 0.84f, h * 0.006f))
+                    drawRect(toriiColor, Offset(tx - tw * 0.36f, ty), Size(w * 0.012f, h * 0.10f))
+                    drawRect(toriiColor, Offset(tx + tw * 0.36f - w * 0.012f, ty), Size(w * 0.012f, h * 0.10f))
+                }
 
-                // Pétalos de sakura
+                // Pétalos de sakura, en los bordes para no cruzar el texto
                 val petals = listOf(
-                    0.06f to 0.05f, 0.18f to 0.22f, 0.40f to 0.12f, 0.62f to 0.30f, 0.92f to 0.36f,
-                    0.10f to 0.52f, 0.30f to 0.64f, 0.70f to 0.58f, 0.88f to 0.72f, 0.50f to 0.80f,
-                    0.05f to 0.86f, 0.78f to 0.92f
+                    0.04f to 0.30f, 0.96f to 0.45f, 0.03f to 0.58f, 0.95f to 0.66f,
+                    0.05f to 0.80f, 0.93f to 0.88f, 0.50f to 0.97f, 0.08f to 0.12f
                 )
                 petals.forEachIndexed { i, (fx, fy) ->
-                    val r = (3 + (i % 3) * 1.6f).dp.toPx()
-                    drawCircle(Pink.copy(alpha = 0.28f), radius = r, center = Offset(w * fx, h * fy))
+                    val r = (2.5f + (i % 3) * 1.4f).dp.toPx()
+                    drawCircle(Pink.copy(alpha = 0.22f), radius = r, center = Offset(w * fx, h * fy))
                 }
             },
         content = content
