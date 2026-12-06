@@ -97,8 +97,8 @@ object Api {
      */
     private fun findViaGraphql(song: Song): List<ThemeMatch> {
         val query = """
-            query SearchSongThemes(${ '
-              search(search: ${ '
+            query SearchSongThemes(${'$'}search: String!) {
+              search(search: ${'$'}search, first: 20) {
                 songs {
                   title { romaji native }
                   performances {
