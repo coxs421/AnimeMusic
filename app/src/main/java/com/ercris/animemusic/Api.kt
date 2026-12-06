@@ -49,6 +49,24 @@ object Api {
 
     private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 
+    /** Reintenta hasta 3 veces (esperas de 1 s y 2 s) ante errores 5xx, 429 o fallos de red. */
+    private fun executeWithRetry(req: Request, attempts: Int = 3): okhttp3.Response {
+        var last: Exception? = null
+        for (i in 1..attempts) {
+            try {
+                val res = client.newCall(req).execute()
+                val transient = res.code == 429 || res.code in 500..599
+                if (!transient || i == attempts) return res
+                res.close()
+            } catch (e: java.io.IOException) {
+                last = e
+                if (i == attempts) throw e
+            }
+            Thread.sleep(1000L * i)
+        }
+        throw last ?: java.io.IOException("Sin respuesta")
+    }
+
     /** Busca en AnimeThemes los openings/endings donde se usó la canción (con miniatura del animé). */
     fun findAnimeThemes(song: Song): List<ThemeMatch> {
         val url = "https://api.animethemes.moe/song".toHttpUrl().newBuilder()
@@ -56,9 +74,17 @@ object Api {
             .addQueryParameter("include", "animethemes.anime.images,artists")
             .addQueryParameter("page[size]", "15")
             .build()
-        val req = Request.Builder().url(url).header("Accept", "application/json").build()
-        client.newCall(req).execute().use { res ->
-            if (!res.isSuccessful) error("AnimeThemes respondió ${res.code}")
+        val req = Request.Builder().url(url)
+            .header("Accept", "application/json")
+            .header("User-Agent", "AnimeMusic/0.3 (Android)")
+            .build()
+        executeWithRetry(req).use { res ->
+            if (!res.isSuccessful) {
+                error(
+                    if (res.code in 500..599) "El servicio AnimeThemes no está disponible en este momento (${res.code})."
+                    else "AnimeThemes respondió ${res.code}"
+                )
+            }
             val songs = JSONObject(res.body?.string() ?: return emptyList()).optJSONArray("songs")
                 ?: return emptyList()
             val wantedTitle = norm(song.title)

@@ -131,6 +131,7 @@ private fun ListenScreen(vm: MainViewModel) {
                 Text(s.msg)
             }
             is UiState.Result -> ResultView(s, onAgain = vm::reset)
+            is UiState.ThemesUnavailable -> ThemesUnavailableView(s, onRetry = vm::retryThemes, onBack = vm::reset)
             is UiState.NotFound -> Message(s.msg, vm::reset)
             is UiState.Failure -> Message("Error: ${s.msg}", vm::reset)
         }
@@ -173,6 +174,25 @@ private fun Message(text: String, onAgain: () -> Unit) {
     Text(text, textAlign = TextAlign.Center)
     Spacer(Modifier.height(16.dp))
     Button(onClick = onAgain) { Text("Volver") }
+}
+
+@Composable
+private fun ThemesUnavailableView(s: UiState.ThemesUnavailable, onRetry: () -> Unit, onBack: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Text("Canción reconocida", style = MaterialTheme.typography.titleMedium, color = Cyan)
+        Spacer(Modifier.height(8.dp))
+        Text(s.song.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(s.song.artist, style = MaterialTheme.typography.titleMedium)
+        s.song.album?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        Spacer(Modifier.height(16.dp))
+        Text("No se pudo buscar el animé: ${s.msg}")
+        Spacer(Modifier.height(4.dp))
+        Text("La canción ya está identificada; reintenta la búsqueda sin volver a grabar.", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Reintentar búsqueda del animé") }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Volver") }
+    }
 }
 
 @Composable

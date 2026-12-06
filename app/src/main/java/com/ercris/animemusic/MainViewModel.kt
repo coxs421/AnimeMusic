@@ -19,6 +19,7 @@ sealed interface UiState {
     data class Listening(val secondsLeft: Int) : UiState
     data class Searching(val msg: String) : UiState
     data class Result(val song: Song, val themes: List<ThemeMatch>) : UiState
+    data class ThemesUnavailable(val song: Song, val msg: String) : UiState
     data class NotFound(val msg: String) : UiState
     data class Failure(val msg: String) : UiState
 }
@@ -113,10 +114,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
 
+        lookupThemes(song)
+    }
+
+    /** Consulta AnimeThemes. Si falla, conserva la canción ya identificada y permite reintentar solo este paso. */
+    private suspend fun lookupThemes(song: Song) {
         state = UiState.Searching("Buscando en openings y endings…")
-        val themes = withContext(Dispatchers.IO) { Api.findAnimeThemes(song) }
-        if (themes.isNotEmpty()) addToLibrary(song, themes)
-        state = UiState.Result(song, themes)
+        try {
+            val themes = withContext(Dispatchers.IO) { Api.findAnimeThemes(song) }
+            if (themes.isNotEmpty()) addToLibrary(song, themes)
+            state = UiState.Result(song, themes)
+        } catch (e: Exception) {
+            state = UiState.ThemesUnavailable(song, e.message ?: "No se pudo consultar AnimeThemes.")
+        }
+    }
+
+    /** Reintenta solo la búsqueda del animé, sin volver a grabar ni consultar AudD. */
+    fun retryThemes() {
+        val s = state as? UiState.ThemesUnavailable ?: return
+        viewModelScope.launch { lookupThemes(s.song) }
     }
 
     /** Guarda una entrada por cada animé/opening/ending encontrado. Evita duplicados. */
