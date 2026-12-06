@@ -33,7 +33,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     /** Token de AudD. Se guarda solo en el dispositivo; nunca va dentro del APK ni del repositorio. */
-    var token by mutableStateOf(prefs.getString("audd_token", "") ?: "")
+    var token by mutableStateOf(runCatching { SecureStorage.readToken(prefs) }.getOrDefault(""))
         private set
 
     /** Duraciones de escucha permitidas, en segundos. */
@@ -50,13 +50,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            library = withContext(Dispatchers.IO) { store.load() }
+            runCatching { withContext(Dispatchers.IO) { store.load() } }
+                .onSuccess { library = it }
+                .onFailure {
+                    state = UiState.Failure("No se pudo descifrar la biblioteca. Se conservaron los datos cifrados para evitar sobrescribirlos.")
+                }
         }
     }
 
     fun saveToken(value: String) {
-        token = value.trim()
-        prefs.edit().putString("audd_token", token).apply()
+        val clean = value.trim()
+        runCatching { SecureStorage.writeToken(prefs, clean) }
+            .onSuccess { token = clean }
+            .onFailure { state = UiState.Failure("No se pudo guardar el token de forma segura.") }
     }
 
     fun selectListenSeconds(seconds: Int) {
@@ -86,7 +92,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 analyze(file)
             } catch (e: Exception) {
-                recorder.stop()
+                recorder.abort()
                 state = UiState.Failure(e.message ?: "Error desconocido")
             }
         }
@@ -94,7 +100,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun analyze(file: File) {
         state = UiState.Searching("Identificando canción…")
-        val song = withContext(Dispatchers.IO) { Api.identify(file, token) }
+        val song = try {
+            withContext(Dispatchers.IO) { Api.identify(file, token) }
+        } finally {
+            // El audio solo existe para la consulta a AudD; no se conserva después.
+            withContext(Dispatchers.IO) { if (file.exists()) file.delete() }
+        }
         if (song == null) {
             state = UiState.NotFound("Tuvimos problemas para identificar tu canción, es probable que aún no la conozcamos, intenta otra vez.")
             return
