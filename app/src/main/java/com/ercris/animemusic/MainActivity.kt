@@ -345,7 +345,7 @@ private fun HeroButton(state: UiState, onClick: () -> Unit) {
     }
 }
 
-/** Selector del tiempo de escucha (5, 10, 15 o 20 s). */
+/** Selector del tiempo de escucha (6 o 12 s). */
 @Composable
 private fun ListenTimeSelector(options: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
