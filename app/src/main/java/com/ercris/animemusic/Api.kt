@@ -50,8 +50,8 @@ object Api {
 
     private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 
-    /** Reintenta hasta 3 veces (esperas de 1 s y 2 s) ante errores 5xx, 429 o fallos de red. */
-    private fun executeWithRetry(req: Request, attempts: Int = 3): okhttp3.Response {
+    /** Reintenta ante errores temporales HTTP o fallos de red. */
+    private fun executeWithRetry(req: Request, attempts: Int = 2): okhttp3.Response {
         var last: Exception? = null
         for (i in 1..attempts) {
             try {
@@ -69,66 +69,116 @@ object Api {
     }
 
     /**
-     * Busca en AnimeThemes los openings/endings donde se usó la canción (con miniatura del animé).
-     * Usa primero la API REST; si falla (p. ej. 503) prueba la API GraphQL. Si ambas fallan,
-     * el mensaje de error incluye el detalle de cada una para poder diagnosticar.
+     * GraphQL es la fuente principal. REST queda como respaldo si GraphQL falla;
+     * una búsqueda GraphQL válida sin coincidencias se considera un resultado vacío.
      */
     fun findAnimeThemes(song: Song): List<ThemeMatch> {
         return try {
-            findViaRest(song)
-        } catch (restError: Exception) {
+            findViaGraphql(song)
+        } catch (gqlError: Exception) {
             try {
-                findViaGraphql(song)
-            } catch (gqlError: Exception) {
-                error("REST: ${restError.message}\nGraphQL: ${gqlError.message}")
+                findViaRest(song)
+            } catch (restError: Exception) {
+                error("GraphQL: ${gqlError.message}\nREST: ${restError.message}")
             }
         }
     }
 
-    private const val UA = "AnimeMusic/0.4 (Android)"
+    private const val UA = "AnimeMusic/0.5 (Android)"
 
     private fun snippet(res: okhttp3.Response): String =
         (try { res.body?.string() } catch (_: Exception) { null })
             ?.replace(Regex("\\s+"), " ")?.take(160).orEmpty()
 
-    /** Alternativa: API GraphQL de AnimeThemes (la REST está marcada como obsoleta). Solo compara por título. */
+    /**
+     * Esquema verificado en AnimeThemes/animethemes-server:
+     * Query.search(search, first, page) -> Search.songs -> Song.
+     * Song.title es un objeto SongTitle (romaji/native), no un String.
+     */
     private fun findViaGraphql(song: Song): List<ThemeMatch> {
-        val query = "query(\$title: String!) { songPagination(first: 15, filter: { title: { contains: \$title } }) { " +
-            "data { title animethemes { type sequence slug anime { name images { link facet } } } } } }"
+        val query = """
+            query SearchSongThemes($search: String!) {
+              search(search: $search, first: 20) {
+                songs {
+                  title { romaji native }
+                  performances {
+                    artist { name { main } }
+                  }
+                  animethemes {
+                    type
+                    sequence
+                    slug
+                    anime {
+                      title { romaji }
+                      images { link facet }
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
         val payload = JSONObject().apply {
             put("query", query)
-            put("variables", JSONObject().put("title", song.title))
+            put("variables", JSONObject().put("search", song.title))
         }.toString()
         val req = Request.Builder().url("https://graphql.animethemes.moe/")
             .header("Accept", "application/json")
             .header("User-Agent", UA)
             .post(payload.toRequestBody("application/json".toMediaType()))
             .build()
+
         executeWithRetry(req).use { res ->
             if (!res.isSuccessful) error("HTTP ${res.code} ${snippet(res)}")
             val json = JSONObject(res.body?.string() ?: return emptyList())
             json.optJSONArray("errors")?.let { errs ->
-                error(errs.optJSONObject(0)?.optString("message") ?: "Error GraphQL")
+                if (errs.length() > 0) {
+                    error(errs.optJSONObject(0)?.optString("message") ?: "Error GraphQL")
+                }
             }
-            val data = json.optJSONObject("data")?.optJSONObject("songPagination")?.optJSONArray("data")
+
+            val songs = json.optJSONObject("data")?.optJSONObject("search")?.optJSONArray("songs")
                 ?: return emptyList()
             val wantedTitle = norm(song.title)
-            return (0 until data.length()).map { data.getJSONObject(it) }
-                .filter { norm(it.optString("title")) == wantedTitle }
-                .flatMap { s ->
-                    val themes = s.optJSONArray("animethemes")
-                    (0 until (themes?.length() ?: 0)).mapNotNull { i ->
-                        val t = themes!!.getJSONObject(i)
-                        val animeObj = t.optJSONObject("anime") ?: return@mapNotNull null
-                        ThemeMatch(
-                            anime = animeObj.optString("name"),
-                            type = t.optString("type"),
-                            sequence = if (t.isNull("sequence")) null else t.optInt("sequence"),
-                            slug = t.optString("slug"),
-                            thumbnail = pickThumbnail(animeObj)
-                        )
-                    }
-                }.distinct()
+            val wantedArtist = norm(song.artist)
+
+            val matchingSongs = (0 until songs.length()).map { songs.getJSONObject(it) }
+                .filter { item ->
+                    val title = item.optJSONObject("title")
+                    val romaji = title?.optString("romaji").orEmpty()
+                    val native = title?.optString("native").orEmpty()
+                    norm(romaji) == wantedTitle || norm(native) == wantedTitle
+                }
+
+            val withArtist = matchingSongs.filter { item ->
+                val performances = item.optJSONArray("performances") ?: return@filter false
+                (0 until performances.length()).any { index ->
+                    val artist = performances.optJSONObject(index)
+                        ?.optJSONObject("artist")?.optJSONObject("name")
+                        ?.optString("main").orEmpty()
+                    val candidate = norm(artist)
+                    candidate.isNotEmpty() && wantedArtist.isNotEmpty() &&
+                        (candidate == wantedArtist ||
+                            candidate.contains(wantedArtist) || wantedArtist.contains(candidate))
+                }
+            }
+            val chosen = withArtist.ifEmpty { matchingSongs }
+
+            return chosen.flatMap { item ->
+                val themes = item.optJSONArray("animethemes") ?: return@flatMap emptyList()
+                (0 until themes.length()).mapNotNull { index ->
+                    val theme = themes.optJSONObject(index) ?: return@mapNotNull null
+                    val anime = theme.optJSONObject("anime") ?: return@mapNotNull null
+                    val animeTitle = anime.optJSONObject("title")?.optString("romaji").orEmpty()
+                    if (animeTitle.isBlank()) return@mapNotNull null
+                    ThemeMatch(
+                        anime = animeTitle,
+                        type = theme.optString("type"),
+                        sequence = if (theme.isNull("sequence")) null else theme.optInt("sequence"),
+                        slug = theme.optString("slug"),
+                        thumbnail = pickThumbnail(anime)
+                    )
+                }
+            }.distinct()
         }
     }
 
@@ -142,7 +192,7 @@ object Api {
             .header("Accept", "application/json")
             .header("User-Agent", UA)
             .build()
-        executeWithRetry(req).use { res ->
+        executeWithRetry(req, attempts = 2).use { res ->
             if (!res.isSuccessful) error("HTTP ${res.code} ${snippet(res)}")
             val songs = JSONObject(res.body?.string() ?: return emptyList()).optJSONArray("songs")
                 ?: return emptyList()
@@ -152,12 +202,11 @@ object Api {
             val sameTitle = (0 until songs.length()).map { songs.getJSONObject(it) }
                 .filter { norm(it.optString("title")) == wantedTitle }
 
-            // Preferimos coincidencia de artista; si ninguna coincide, usamos solo el título.
             val withArtist = sameTitle.filter { s ->
                 val arts = s.optJSONArray("artists")
-                (0 until (arts?.length() ?: 0)).any {
+                wantedArtist.isNotEmpty() && (0 until (arts?.length() ?: 0)).any {
                     val a = norm(arts!!.getJSONObject(it).optString("name"))
-                    a.isNotEmpty() && (wantedArtist.contains(a) || a.contains(wantedArtist))
+                    a.isNotEmpty() && (wantedArtist == a || wantedArtist.contains(a) || a.contains(wantedArtist))
                 }
             }
             val chosen = withArtist.ifEmpty { sameTitle }
