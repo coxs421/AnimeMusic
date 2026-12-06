@@ -36,6 +36,13 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 12, 0, 36)
         }
+        val status = TextView(this).apply {
+            text = "Identifica canciones, artistas y openings/endings de anime."
+            textSize = 14f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            setPadding(0, 30, 0, 0)
+        }
         val mic = Button(this).apply {
             text = "🎙  Identificar con micrófono (20 s)"
             setOnClickListener { status.text = "La captura de audio se incorporará en la siguiente etapa." }
@@ -49,13 +56,6 @@ class MainActivity : Activity() {
                 }
                 startActivityForResult(intent, 41)
             }
-        }
-        val status = TextView(this).apply {
-            text = "Identifica canciones, artistas y openings/endings de anime."
-            textSize = 14f
-            setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
-            setPadding(0, 30, 0, 0)
         }
         root.addView(title)
         root.addView(subtitle)
