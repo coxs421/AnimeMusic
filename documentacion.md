@@ -180,3 +180,28 @@ query($title: String!) {
 - [ ] Probar sin internet y con token inválido (mensajes de error claros).
 - [ ] Actualizar `README.md` si cambia la fuente de datos.
 - [ ] Fusionar el PR #3 (o su sucesor) y comprobar el CI en `main`.
+
+
+## 10. Corrección aplicada: búsqueda GraphQL (2026-12-06)
+
+Se revisó el esquema fuente del servidor oficial `AnimeThemes/animethemes-server` (graphql/schema.graphql,
+search.graphql y los modelos Song, AnimeTheme, Anime, Image, Artist y Performance).
+
+Hallazgos confirmados en el esquema:
+- La consulta raíz disponible es `search(search: String!, first: Int, page: Int)`; no existe `songPagination`
+  con argumento `filter`.
+- `Search.songs` devuelve canciones.
+- `Song.title` es un objeto `SongTitle` con `romaji` y `native`, no una cadena.
+- `Song.performances` permite llegar a `artist.name.main`.
+- `Song.animethemes` contiene `type`, `sequence`, `slug` y `anime`.
+- `Anime.title.romaji` y `Anime.images { link facet }` entregan título y miniaturas.
+
+Cambios aplicados en `Api.kt` en la rama `mejora-animethemes-reintentos`:
+1. GraphQL pasa a ser la fuente principal; REST queda como respaldo solo si GraphQL falla.
+2. Se reemplaza la consulta inválida por `search(search: $search, first: 20)` y se leen `search.songs`.
+3. Se adapta el parseo a `SongTitle.romaji/native` y `Anime.title.romaji`.
+4. Se consultan las actuaciones para priorizar coincidencias de artista, sin descartar una coincidencia válida por título si no hay artista coincidente.
+5. Se conserva el manejo de errores GraphQL/HTTP y el parseo defensivo.
+6. Los reintentos se reducen a dos intentos para no prolongar demasiado la espera.
+
+**Importante:** el esquema se verificó leyendo el código fuente oficial en GitHub, pero no se pudo ejecutar una petición POST al endpoint GraphQL desde este entorno. La compilación de CI y la prueba real en el teléfono siguen siendo necesarias para confirmar la respuesta en producción. La búsqueda REST sigue siendo un respaldo y puede continuar fallando con HTTP 503.
