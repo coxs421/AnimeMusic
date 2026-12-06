@@ -2,6 +2,8 @@ package com.ercris.animemusic
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -532,6 +534,9 @@ private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: (
         }
         Spacer(Modifier.height(16.dp))
 
+        Spacer(Modifier.height(14.dp))
+        StreamingLinks(songTitle = r.song.title, artist = r.song.artist)
+
         // Estado: solo se muestra lo que realmente se sabe (no hay porcentaje de coincidencia en las APIs)
         Surface(
             Modifier.fillMaxWidth(),
@@ -674,13 +679,27 @@ private fun LibraryScreen(vm: MainViewModel, onBack: () -> Unit) {
                         shape = RoundedCornerShape(20.dp),
                         border = BorderStroke(1.dp, Violet.copy(alpha = 0.5f))
                     ) {
-                        Box(Modifier.padding(10.dp)) {
+                        Column(Modifier.padding(10.dp)) {
+                            var expanded by remember(e.key) { mutableStateOf(false) }
                             SongRow(
                                 thumbnail = e.thumbnail, title = e.songTitle,
                                 line2 = e.artist, line3 = e.anime,
                                 type = e.type, sequence = e.sequence,
                                 onDelete = { vm.removeFromLibrary(e) }
                             )
+                            TextButton(
+                                onClick = { expanded = !expanded },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    if (expanded) "Ocultar plataformas" else "Ver plataformas de streaming",
+                                    color = Cyan,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            if (expanded) {
+                                StreamingLinks(songTitle = e.songTitle, artist = e.artist)
+                            }
                         }
                     }
                 }
@@ -715,6 +734,84 @@ private fun SongRow(
                 Icon(Icons.Filled.Delete, contentDescription = "Eliminar", tint = Color(0xFFFF8298))
             }
         }
+    }
+}
+
+@Composable
+private fun StreamingLinks(songTitle: String, artist: String) {
+    val context = LocalContext.current
+    val query = Uri.encode("$songTitle $artist")
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(PanelLight.copy(alpha = 0.75f))
+            .border(1.dp, Cyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(10.dp)
+    ) {
+        Text(
+            "BUSCAR CANCIÓN EN",
+            color = Cyan,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            letterSpacing = 1.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StreamingButton(
+                name = "YouTube",
+                modifier = Modifier.weight(1f)
+            ) {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$query")))
+            }
+            StreamingButton(
+                name = "Spotify",
+                modifier = Modifier.weight(1f)
+            ) {
+                val spotifyUri = Uri.parse("spotify:search:$query")
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, spotifyUri))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/search/$query"))
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StreamingButton(
+                name = "Apple Music",
+                modifier = Modifier.weight(1f)
+            ) {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://music.apple.com/search?term=$query")))
+            }
+            StreamingButton(
+                name = "Tidal",
+                modifier = Modifier.weight(1f)
+            ) {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://listen.tidal.com/search?q=$query")))
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Se abrirá la búsqueda de la canción. La disponibilidad depende del catálogo de cada servicio.",
+            color = Muted,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun StreamingButton(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(42.dp),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, Violet.copy(alpha = 0.8f)),
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+    ) {
+        Text(name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
