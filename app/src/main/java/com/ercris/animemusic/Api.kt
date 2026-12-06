@@ -110,7 +110,7 @@ object Api {
                     slug
                     anime {
                       title { romaji }
-                      images { link facet }
+                      images(first: 10) { nodes { link facet } }
                     }
                   }
                 }
@@ -230,12 +230,34 @@ object Api {
 
     /** Elige la carátula pequeña del animé; si no existe, la primera imagen disponible. */
     private fun pickThumbnail(anime: JSONObject): String? {
-        val imgs = anime.optJSONArray("images") ?: return null
+        val imagesValue = anime.opt("images") ?: return null
+
+        // GraphQL devuelve ImageConnection; REST antiguo devuelve un array.
+        val images = when (imagesValue) {
+            is org.json.JSONArray -> imagesValue
+            is JSONObject -> {
+                val nodes = imagesValue.optJSONArray("nodes")
+                if (nodes != null) {
+                    nodes
+                } else {
+                    val edges = imagesValue.optJSONArray("edges") ?: return null
+                    org.json.JSONArray().apply {
+                        for (i in 0 until edges.length()) {
+                            edges.optJSONObject(i)?.optJSONObject("node")?.let(::put)
+                        }
+                    }
+                }
+            }
+            else -> return null
+        }
+
         var first: String? = null
-        for (i in 0 until imgs.length()) {
-            val img = imgs.getJSONObject(i)
-            val link = img.optString("link").ifBlank { null } ?: continue
-            if (img.optString("facet") == "Small Cover") return link
+        for (i in 0 until images.length()) {
+            val image = images.optJSONObject(i) ?: continue
+            val link = image.optString("link").ifBlank { null } ?: continue
+            if (image.optString("facet") == "SMALL_COVER" ||
+                image.optString("facet") == "Small Cover"
+            ) return link
             if (first == null) first = link
         }
         return first
