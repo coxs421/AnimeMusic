@@ -83,9 +83,6 @@ object StreamingSearch {
             add("Kana romanizado + artista + anime", kanaLatin, includeAnime = true)
         }
 
-        // 6. Algunos catálogos responden mejor cuando el artista aparece primero.
-        add("Artista + título original", "$artistName $title")
-
         return variants.values.toList()
     }
 
