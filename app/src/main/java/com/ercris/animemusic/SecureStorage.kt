@@ -77,7 +77,12 @@ object SecureStorage {
         if (legacy.isBlank()) return ""
         return runCatching {
             val protected = encryptString(legacy, "audd-token-v1")
-            prefs.edit().putString(TOKEN_PREF, protected).remove(LEGACY_TOKEN_PREF).commit()
+            val migrated = prefs.edit().putString(TOKEN_PREF, protected)
+                .remove(LEGACY_TOKEN_PREF).commit()
+            if (!migrated) {
+                prefs.edit().remove(LEGACY_TOKEN_PREF).commit()
+                throw IllegalStateException("No se pudo migrar el token antiguo")
+            }
             legacy
         }.getOrDefault("")
     }
