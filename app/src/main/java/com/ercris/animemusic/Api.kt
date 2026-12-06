@@ -6,6 +6,7 @@ import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -67,8 +68,71 @@ object Api {
         throw last ?: java.io.IOException("Sin respuesta")
     }
 
-    /** Busca en AnimeThemes los openings/endings donde se usó la canción (con miniatura del animé). */
+    /**
+     * Busca en AnimeThemes los openings/endings donde se usó la canción (con miniatura del animé).
+     * Usa primero la API REST; si falla (p. ej. 503) prueba la API GraphQL. Si ambas fallan,
+     * el mensaje de error incluye el detalle de cada una para poder diagnosticar.
+     */
     fun findAnimeThemes(song: Song): List<ThemeMatch> {
+        return try {
+            findViaRest(song)
+        } catch (restError: Exception) {
+            try {
+                findViaGraphql(song)
+            } catch (gqlError: Exception) {
+                error("REST: ${restError.message}\nGraphQL: ${gqlError.message}")
+            }
+        }
+    }
+
+    private const val UA = "AnimeMusic/0.4 (Android)"
+
+    private fun snippet(res: okhttp3.Response): String =
+        (try { res.body?.string() } catch (_: Exception) { null })
+            ?.replace(Regex("\\s+"), " ")?.take(160).orEmpty()
+
+    /** Alternativa: API GraphQL de AnimeThemes (la REST está marcada como obsoleta). Solo compara por título. */
+    private fun findViaGraphql(song: Song): List<ThemeMatch> {
+        val query = "query(\$title: String!) { songPagination(first: 15, filter: { title: { contains: \$title } }) { " +
+            "data { title animethemes { type sequence slug anime { name images { link facet } } } } } }"
+        val payload = JSONObject().apply {
+            put("query", query)
+            put("variables", JSONObject().put("title", song.title))
+        }.toString()
+        val req = Request.Builder().url("https://graphql.animethemes.moe/")
+            .header("Accept", "application/json")
+            .header("User-Agent", UA)
+            .post(payload.toRequestBody("application/json".toMediaType()))
+            .build()
+        executeWithRetry(req).use { res ->
+            if (!res.isSuccessful) error("HTTP ${res.code} ${snippet(res)}")
+            val json = JSONObject(res.body?.string() ?: return emptyList())
+            json.optJSONArray("errors")?.let { errs ->
+                error(errs.optJSONObject(0)?.optString("message") ?: "Error GraphQL")
+            }
+            val data = json.optJSONObject("data")?.optJSONObject("songPagination")?.optJSONArray("data")
+                ?: return emptyList()
+            val wantedTitle = norm(song.title)
+            return (0 until data.length()).map { data.getJSONObject(it) }
+                .filter { norm(it.optString("title")) == wantedTitle }
+                .flatMap { s ->
+                    val themes = s.optJSONArray("animethemes")
+                    (0 until (themes?.length() ?: 0)).mapNotNull { i ->
+                        val t = themes!!.getJSONObject(i)
+                        val animeObj = t.optJSONObject("anime") ?: return@mapNotNull null
+                        ThemeMatch(
+                            anime = animeObj.optString("name"),
+                            type = t.optString("type"),
+                            sequence = if (t.isNull("sequence")) null else t.optInt("sequence"),
+                            slug = t.optString("slug"),
+                            thumbnail = pickThumbnail(animeObj)
+                        )
+                    }
+                }.distinct()
+        }
+    }
+
+    private fun findViaRest(song: Song): List<ThemeMatch> {
         val url = "https://api.animethemes.moe/song".toHttpUrl().newBuilder()
             .addQueryParameter("q", song.title)
             .addQueryParameter("include", "animethemes.anime.images,artists")
@@ -76,15 +140,10 @@ object Api {
             .build()
         val req = Request.Builder().url(url)
             .header("Accept", "application/json")
-            .header("User-Agent", "AnimeMusic/0.3 (Android)")
+            .header("User-Agent", UA)
             .build()
         executeWithRetry(req).use { res ->
-            if (!res.isSuccessful) {
-                error(
-                    if (res.code in 500..599) "El servicio AnimeThemes no está disponible en este momento (${res.code})."
-                    else "AnimeThemes respondió ${res.code}"
-                )
-            }
+            if (!res.isSuccessful) error("HTTP ${res.code} ${snippet(res)}")
             val songs = JSONObject(res.body?.string() ?: return emptyList()).optJSONArray("songs")
                 ?: return emptyList()
             val wantedTitle = norm(song.title)
