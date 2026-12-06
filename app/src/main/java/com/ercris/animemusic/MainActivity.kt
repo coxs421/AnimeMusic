@@ -834,13 +834,40 @@ private fun StreamingLinks(songTitle: String, artist: String, animeTitle: String
     }
 
     /*
-     * MÉTODO ANTERIOR (conservado temporalmente para comparación):
+     * MÉTODO ANTERIOR COMPLETO (conservado comentado para comparación):
      *
-     * val query = Uri.encode("$songTitle $artist")
-     * YouTube: https://www.youtube.com/results?search_query=$query
-     * Spotify: spotify:search:$query (respaldo web en open.spotify.com/search/$query)
-     * Apple Music: https://music.apple.com/search?term=$query
-     * Tidal: https://listen.tidal.com/search?q=$query
+     * @Composable
+     * private fun StreamingLinks(songTitle: String, artist: String) {
+     *     val context = LocalContext.current
+     *     val query = Uri.encode("$songTitle $artist")
+     *     Column(Modifier.fillMaxWidth().padding(10.dp)) {
+     *         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+     *             StreamingButton(name = "YouTube", modifier = Modifier.weight(1f)) {
+     *                 context.startActivity(Intent(Intent.ACTION_VIEW,
+     *                     Uri.parse("https://www.youtube.com/results?search_query=$query")))
+     *             }
+     *             StreamingButton(name = "Spotify", modifier = Modifier.weight(1f)) {
+     *                 val spotifyUri = Uri.parse("spotify:search:$query")
+     *                 try {
+     *                     context.startActivity(Intent(Intent.ACTION_VIEW, spotifyUri))
+     *                 } catch (_: android.content.ActivityNotFoundException) {
+     *                     context.startActivity(Intent(Intent.ACTION_VIEW,
+     *                         Uri.parse("https://open.spotify.com/search/$query")))
+     *                 }
+     *             }
+     *         }
+     *         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+     *             StreamingButton(name = "Apple Music", modifier = Modifier.weight(1f)) {
+     *                 context.startActivity(Intent(Intent.ACTION_VIEW,
+     *                     Uri.parse("https://music.apple.com/search?term=$query")))
+     *             }
+     *             StreamingButton(name = "Tidal", modifier = Modifier.weight(1f)) {
+     *                 context.startActivity(Intent(Intent.ACTION_VIEW,
+     *                     Uri.parse("https://listen.tidal.com/search?q=$query")))
+     *             }
+     *         }
+     *     }
+     * }
      *
      * Este método enviaba una única consulta literal y no generaba variantes.
      */
