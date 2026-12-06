@@ -241,3 +241,20 @@ Se actualizó `app/src/main/java/com/ercris/animemusic/MainActivity.kt` para ace
 Se conservaron las funciones y flujos existentes de ViewModel, grabación, selector de archivos, reconocimiento, reintento AnimeThemes y almacenamiento local. No se añadieron dependencias.
 
 La mascota anime original conversada al inicio no se ha integrado todavía como recurso gráfico; el rediseño actual establece la composición, paleta y jerarquía visual sin usar personajes de franquicias existentes. Pendiente validar compilación y visualmente en dispositivo.
+
+
+## 13. Integración de los mockups aprobados y mascota (2026-12-06)
+
+Se recuperaron de la biblioteca de archivos las imágenes aprobadas:
+- `Aplicación Anime Music en Neón.png`: composición de inicio y biblioteca con ejemplos de Gurenge, Otonoke y Duvet.
+- `Interfaz neón de Anime Music.png`: propuesta ampliada con icono de la mascota y pantallas de inicio/biblioteca.
+
+Cambios de esta iteración:
+- Se extrajo un retrato cuadrado de la mascota original (cabello violeta con reflejos cian, audífonos musicales y expresión alegre) desde el mockup aprobado.
+- El retrato se integra como imagen principal en la pantalla de inicio y como icono de la aplicación.
+- La biblioteca ahora separa visualmente canción, artista y anime/tipo Opening o Ending; añade búsqueda local por título, artista o anime.
+- Se conserva el tema oscuro, los acentos neón cian/violeta, la identificación por micrófono durante 20 segundos, selección de archivos, resultados y borrado de registros.
+- Se incrementa la versión Android a 0.3 (versionCode 3).
+- No se agregan dependencias ni se cambia el flujo de AudD/AnimeThemes.
+
+La imagen de la mascota se deriva de la ilustración del mockup que el usuario aprobó; no se utiliza un personaje de una franquicia existente.
