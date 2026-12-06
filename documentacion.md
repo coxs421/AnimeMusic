@@ -225,3 +225,29 @@ Fuentes verificadas:
 - Consumidor de referencia: `ToshY/animethemes-moe-tracker`, `Taskfile.yml`, consulta `ANIME_QUERY`, que usa `images(first: 100) { nodes { ... } }`.
 
 Pendiente: ejecutar CI y probar de nuevo en el teléfono. No se ha confirmado todavía la respuesta de producción ni la miniatura.
+
+
+## 12. Rediseño según las imágenes de referencia (2026-12-06)
+
+Se aplicó el diseño neón/anime de las tres imágenes que envió el usuario.
+
+- **Ícono:** la tercera imagen (chico con audífonos). Ícono adaptativo (API 26+, fondo `#0B1030`) más PNG clásicos
+  (cuadrado redondeado y redondo) en todas las densidades. Generados con Pillow a partir de la imagen original;
+  recortan ~12 % del borde para quitar las esquinas negras.
+- **Inicio:** cielo nocturno (degradado, luna con brillo, torii tenue, pétalos), logotipo "Anime Music", mascota,
+  botón circular grande "Comenzar a identificar" con ondas laterales (se animan al escuchar), panel con las cuatro
+  características y barras de ecualizador animadas. El menú (☰) abre: Biblioteca, Identificar desde archivo y Token de AudD.
+- **Resultado:** carátula real del animé, CANCIÓN / ARTISTA / ANIME / TIPO, panel "¡Canción identificada!" y la lista
+  "Otras apariciones" con los demás openings/endings donde figura la misma canción. Botón "Nueva identificación".
+- **Biblioteca:** tarjetas con miniatura, canción, artista, animé y chip Opening/Ending.
+- **Archivos nuevos:** `Components.kt` (fondo, ecualizador, íconos dibujados), recursos en `res/` (íconos, `mascot.png`,
+  colores y tema). `MainActivity.kt` reescrito. Dependencia añadida: `material-icons-core`.
+
+### Diferencias deliberadas respecto a las imágenes
+- **No hay porcentaje de coincidencia (96 %, 78 %, 64 %):** AudD y AnimeThemes no entregan ese dato; mostrarlo sería
+  inventarlo. En su lugar el panel dice "¡Canción identificada!" y si se guardó en la biblioteca.
+- **No hay "Temporada":** AnimeThemes no la devuelve en la consulta actual. Se podría pedir `anime.year/season`.
+- **No hay botón de reproducir:** requeriría el video del opening (AnimeThemes lo ofrece; pendiente).
+- **Ilustraciones de fondo:** el personaje de las imágenes de referencia está horneado junto con los textos, así que no
+  se pudo reutilizar como fondo; el fondo se dibuja con Compose y se usa la ilustración del ícono como mascota.
+  Si el usuario entrega el personaje y el fondo como imágenes sueltas (PNG), se pueden integrar tal cual.
