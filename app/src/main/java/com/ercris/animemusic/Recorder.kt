@@ -10,24 +10,68 @@ class Recorder(private val context: Context) {
     private var file: File? = null
 
     fun start(): File {
-        val f = File(context.cacheDir, "sample.m4a").also { it.delete() }
-        val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
-        r.setAudioSource(MediaRecorder.AudioSource.MIC)
-        r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-        r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-        r.setAudioSamplingRate(44100)
-        r.setAudioEncodingBitRate(128_000)
-        r.setOutputFile(f.absolutePath)
-        r.prepare()
-        r.start()
-        rec = r; file = f
-        return f
+        abort()
+        val output = File(context.cacheDir, "sample.m4a")
+        output.delete()
+        val recorder = if (Build.VERSION.SDK_INT >= 31) {
+            MediaRecorder(context)
+        } else {
+            @Suppress("DEPRECATION")
+            MediaRecorder()
+        }
+
+        try {
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            recorder.setAudioSamplingRate(44100)
+            recorder.setAudioEncodingBitRate(128_000)
+            recorder.setOutputFile(output.absolutePath)
+            recorder.prepare()
+            recorder.start()
+            rec = recorder
+            file = output
+            return output
+        } catch (e: Exception) {
+            runCatching { recorder.reset() }
+            runCatching { recorder.release() }
+            output.delete()
+            throw e
+        }
     }
 
     fun stop(): File? {
-        val r = rec ?: return null
-        try { r.stop() } catch (_: RuntimeException) { file?.delete() }
-        r.release(); rec = null
-        return file?.takeIf { it.exists() && it.length() > 0 }
+        val recorder = rec ?: return null
+        val output = file
+        var recordingSucceeded = true
+        try {
+            recorder.stop()
+        } catch (_: RuntimeException) {
+            recordingSucceeded = false
+        } finally {
+            runCatching { recorder.release() }
+            rec = null
+            file = null
+        }
+
+        if (!recordingSucceeded) {
+            output?.delete()
+            return null
+        }
+        return output?.takeIf { it.exists() && it.length() > 0 } ?: run {
+            output?.delete()
+            null
+        }
+    }
+
+    /** Detiene y elimina cualquier grabación parcial o temporal. */
+    fun abort() {
+        val recorder = rec
+        rec = null
+        runCatching { recorder?.stop() }
+        runCatching { recorder?.release() }
+        file?.delete()
+        file = null
+        File(context.cacheDir, "sample.m4a").delete()
     }
 }
