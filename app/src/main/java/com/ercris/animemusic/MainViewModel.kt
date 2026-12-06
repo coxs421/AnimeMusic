@@ -37,11 +37,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     /** Duraciones de escucha permitidas, en segundos. */
-    val listenOptions = listOf(5, 10, 15, 20)
+    val listenOptions = listOf(6, 12)
 
     /** Tiempo de escucha elegido por el usuario; se recuerda entre sesiones. */
     var listenSeconds by mutableStateOf(
-        prefs.getInt("listen_seconds", 20).let { if (it in listenOptions) it else 20 }
+        prefs.getInt("listen_seconds", 12).let { if (it in listenOptions) it else 12 }
     )
         private set
 
@@ -96,7 +96,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         state = UiState.Searching("Identificando canción…")
         val song = withContext(Dispatchers.IO) { Api.identify(file, token) }
         if (song == null) {
-            state = UiState.NotFound("No se reconoció la canción. Acerca el teléfono a la fuente o vuelve a intentarlo con más tiempo de escucha.")
+            state = UiState.NotFound("Tuvimos problemas para identificar tu canción, es probable que aún no la conozcamos, intenta otra vez.")
             return
         }
 
