@@ -35,7 +35,11 @@ class LibraryStore(context: Context) {
     fun load(): List<LibraryEntry> {
         if (encryptedFile.exists()) {
             val plaintext = SecureStorage.decryptBytes(encryptedFile.readBytes(), purpose)
-            return decode(plaintext.toString(Charsets.UTF_8))
+            val entries = decode(plaintext.toString(Charsets.UTF_8))
+            check(!legacyFile.exists() || legacyFile.delete()) {
+                "La biblioteca está cifrada, pero no se pudo eliminar la copia antigua sin cifrar"
+            }
+            return entries
         }
 
         // Migración de instalaciones anteriores: cifra primero y elimina el JSON antiguo
