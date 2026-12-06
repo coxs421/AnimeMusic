@@ -534,6 +534,9 @@ private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: (
         }
         Spacer(Modifier.height(16.dp))
 
+        Spacer(Modifier.height(14.dp))
+        StreamingLinks(songTitle = r.song.title, artist = r.song.artist)
+
         // Estado: solo se muestra lo que realmente se sabe (no hay porcentaje de coincidencia en las APIs)
         Surface(
             Modifier.fillMaxWidth(),
@@ -764,7 +767,14 @@ private fun StreamingLinks(songTitle: String, artist: String) {
                 name = "Spotify",
                 modifier = Modifier.weight(1f)
             ) {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/search/$query")))
+                val spotifyUri = Uri.parse("spotify:search:$query")
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, spotifyUri))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/search/$query"))
+                    )
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
