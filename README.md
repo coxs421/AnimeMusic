@@ -1,10 +1,10 @@
 # Anime Music
 
-App Android para identificar canciones de anime: graba 20 s con el micrófono (o usa un archivo de audio), reconoce la canción y muestra en qué animé y en qué opening/ending se usó.
+App Android para identificar canciones de anime: graba con el micrófono (5, 10, 15 o 20 s a elegir), reconoce la canción y muestra en qué animé y en qué opening/ending se usó.
 
 ## Qué hace
 
-- **Reconocimiento de audio** con [AudD](https://audd.io) (micrófono o archivo de hasta ~10 MB).
+- **Reconocimiento de audio** con [AudD](https://audd.io) (solo micrófono; el tiempo de escucha se elige en la pantalla de inicio).
 - **Animé, opening/ending y carátula** desde la API pública de [AnimeThemes](https://api.animethemes.moe) (sin clave).
 - **Biblioteca** local con las canciones ya analizadas: nombre de la canción, nombre del animé, tipo (Opening/Ending) y miniatura. Se puede borrar con ✕.
 

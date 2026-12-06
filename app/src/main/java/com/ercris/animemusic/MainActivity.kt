@@ -112,9 +112,6 @@ private fun App(vm: MainViewModel) {
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.listen()
     }
-    val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(vm::identifyFile)
-    }
 
     val onMic = {
         if (vm.token.isBlank()) {
@@ -124,9 +121,6 @@ private fun App(vm: MainViewModel) {
                 PackageManager.PERMISSION_GRANTED
             if (ok) vm.listen() else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
-    }
-    val onFile = {
-        if (vm.token.isBlank()) showToken = true else fileLauncher.launch(arrayOf("audio/*"))
     }
 
     val isHome = !showLibrary && vm.state !is UiState.Result
@@ -146,7 +140,6 @@ private fun App(vm: MainViewModel) {
                     else -> HomeScreen(
                         vm = vm,
                         onMic = onMic,
-                        onFile = onFile,
                         onOpenLibrary = { showLibrary = true },
                         onOpenToken = { showToken = true }
                     )
@@ -169,7 +162,6 @@ private fun App(vm: MainViewModel) {
 private fun HomeScreen(
     vm: MainViewModel,
     onMic: () -> Unit,
-    onFile: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenToken: () -> Unit
 ) {
@@ -177,14 +169,22 @@ private fun HomeScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        HomeHeader(libraryCount = vm.library.size, onOpenLibrary = onOpenLibrary, onFile = onFile, onOpenToken = onOpenToken)
+        HomeHeader(libraryCount = vm.library.size, onOpenLibrary = onOpenLibrary, onOpenToken = onOpenToken)
         Spacer(Modifier.height(10.dp))
 
         when (val s = vm.state) {
             is UiState.Idle, is UiState.Listening, is UiState.Searching -> {
                 HeroButton(state = s, onClick = onMic)
                 Spacer(Modifier.height(8.dp))
-                if (s is UiState.Idle) FeaturePanel()
+                if (s is UiState.Idle) {
+                    ListenTimeSelector(
+                        options = vm.listenOptions,
+                        selected = vm.listenSeconds,
+                        onSelect = vm::setListenSeconds
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    FeaturePanel()
+                }
             }
             is UiState.ThemesUnavailable -> ThemesUnavailableCard(s, onRetry = vm::retryThemes, onBack = vm::reset)
             is UiState.NotFound -> MessageCard("No se reconoció la canción", s.msg, vm::reset)
@@ -198,7 +198,7 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader(libraryCount: Int, onOpenLibrary: () -> Unit, onFile: () -> Unit, onOpenToken: () -> Unit) {
+private fun HomeHeader(libraryCount: Int, onOpenLibrary: () -> Unit, onOpenToken: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -240,10 +240,6 @@ private fun HomeHeader(libraryCount: Int, onOpenLibrary: () -> Unit, onFile: () 
                 DropdownMenuItem(
                     text = { Text("Biblioteca ($libraryCount)") },
                     onClick = { menuOpen = false; onOpenLibrary() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Identificar desde archivo") },
-                    onClick = { menuOpen = false; onFile() }
                 )
                 DropdownMenuItem(
                     text = { Text("Token de AudD") },
@@ -340,6 +336,35 @@ private fun HeroButton(state: UiState, onClick: () -> Unit) {
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                         lineHeight = 22.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Selector del tiempo de escucha (5, 10, 15 o 20 s). */
+@Composable
+private fun ListenTimeSelector(options: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("TIEMPO DE ESCUCHA", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            options.forEach { sec ->
+                val isSelected = sec == selected
+                Box(
+                    Modifier.size(width = 70.dp, height = 44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isSelected) Brush.linearGradient(listOf(Cyan, Violet)) else Brush.linearGradient(listOf(Panel, Panel)))
+                        .border(1.2.dp, if (isSelected) Color.Transparent else Violet.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                        .clickable { onSelect(sec) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "$sec s",
+                        color = if (isSelected) Bg else Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
                     )
                 }
             }
