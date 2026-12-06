@@ -205,3 +205,23 @@ Cambios aplicados en `Api.kt` en la rama `mejora-animethemes-reintentos`:
 6. Los reintentos se reducen a dos intentos para no prolongar demasiado la espera.
 
 **Importante:** el esquema se verificó leyendo el código fuente oficial en GitHub, pero no se pudo ejecutar una petición POST al endpoint GraphQL desde este entorno. La compilación de CI y la prueba real en el teléfono siguen siendo necesarias para confirmar la respuesta en producción. La búsqueda REST sigue siendo un respaldo y puede continuar fallando con HTTP 503.
+
+
+## 11. Diagnóstico de prueba en teléfono: ImageConnection (2026-12-06)
+
+Las dos capturas más recientes muestran que AudD reconoce correctamente las canciones, pero AnimeThemes devuelve:
+
+`Cannot query field "link" on type "ImageConnection".`
+
+La causa es que `Anime.images` no devuelve directamente una lista de `Image`, sino una conexión GraphQL. Se verificó en el esquema oficial y en el consumidor de referencia ToshY/animethemes-moe-tracker, cuyo query usa `images(first: 100) { nodes { id facet path } }`.
+
+Corrección aplicada en `Api.kt` en la rama `fix-animethemes-graphql-search`:
+- La selección de imágenes ahora usa `images(first: 10) { nodes { link facet } }`.
+- `pickThumbnail()` ahora admite la conexión GraphQL por `nodes` y `edges.node`, además del array REST antiguo.
+- La selección prioriza la faceta `SMALL_COVER` / `Small Cover` y luego la primera imagen disponible.
+
+Fuentes verificadas:
+- Esquema oficial AnimeThemes: `Anime.images` está declarado como conexión.
+- Consumidor de referencia: `ToshY/animethemes-moe-tracker`, `Taskfile.yml`, consulta `ANIME_QUERY`, que usa `images(first: 100) { nodes { ... } }`.
+
+Pendiente: ejecutar CI y probar de nuevo en el teléfono. No se ha confirmado todavía la respuesta de producción ni la miniatura.
