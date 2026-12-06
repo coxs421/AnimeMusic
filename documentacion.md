@@ -225,3 +225,19 @@ Fuentes verificadas:
 - Consumidor de referencia: `ToshY/animethemes-moe-tracker`, `Taskfile.yml`, consulta `ANIME_QUERY`, que usa `images(first: 100) { nodes { ... } }`.
 
 Pendiente: ejecutar CI y probar de nuevo en el teléfono. No se ha confirmado todavía la respuesta de producción ni la miniatura.
+
+
+## 12. Rediseño de interfaz principal (2026-12-06)
+
+Se actualizó `app/src/main/java/com/ercris/animemusic/MainActivity.kt` para acercar la interfaz al concepto visual aprobado al inicio del proyecto:
+- Identidad oscura con acentos neón azul/cian y violeta.
+- Encabezado ANIME MUSIC y acceso a Biblioteca mediante icono de lista en la esquina superior derecha.
+- Acción principal centrada en un control circular destacado para identificar música con micrófono (20 segundos).
+- Selector de archivo de audio como acción secundaria.
+- Texto de ayuda y estado de configuración del token AudD.
+- Pantallas de escucha, búsqueda, resultado y error con paneles coherentes con la nueva identidad visual.
+- Biblioteca rediseñada conservando miniaturas, anime, artista, tipo Opening/Ending y eliminación de entradas.
+
+Se conservaron las funciones y flujos existentes de ViewModel, grabación, selector de archivos, reconocimiento, reintento AnimeThemes y almacenamiento local. No se añadieron dependencias.
+
+La mascota anime original conversada al inicio no se ha integrado todavía como recurso gráfico; el rediseño actual establece la composición, paleta y jerarquía visual sin usar personajes de franquicias existentes. Pendiente validar compilación y visualmente en dispositivo.
