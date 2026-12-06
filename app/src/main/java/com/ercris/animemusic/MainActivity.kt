@@ -8,10 +8,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -28,23 +33,30 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 
-private val Bg = Color(0xFF090C1F)
-private val Cyan = Color(0xFF30DCFF)
+private val Bg = Color(0xFF070B1D)
+private val Panel = Color(0xFF111832)
+private val PanelLight = Color(0xFF1A2145)
+private val Cyan = Color(0xFF35DFFF)
+private val Violet = Color(0xFF8B5CF6)
+private val Muted = Color(0xFFAAB4D2)
 
 private val AnimeColors = darkColorScheme(
     primary = Cyan,
     onPrimary = Bg,
+    secondary = Violet,
+    onSecondary = Color.White,
     background = Bg,
     onBackground = Color.White,
-    surface = Bg,
+    surface = Panel,
     onSurface = Color.White,
-    surfaceVariant = Color(0xFF1A2050),
+    surfaceVariant = PanelLight,
     onSurfaceVariant = Color(0xFFD0D4F0),
-    surfaceContainer = Color(0xFF0F1330),
-    surfaceContainerHighest = Color(0xFF161B3D)
+    surfaceContainer = Panel,
+    surfaceContainerHighest = PanelLight
 )
 
 class MainActivity : ComponentActivity() {
@@ -58,31 +70,63 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun App(vm: MainViewModel) {
-    var tab by remember { mutableIntStateOf(0) }
+    var showLibrary by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = Bg,
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = tab == 0, onClick = { tab = 0 },
-                    icon = { Text("🎙") }, label = { Text("Escuchar") }
-                )
-                NavigationBarItem(
-                    selected = tab == 1, onClick = { tab = 1 },
-                    icon = { Text("📚") }, label = { Text("Biblioteca (${vm.library.size})") }
-                )
-            }
-        }
+        contentWindowInsets = WindowInsets.safeDrawing
     ) { inner ->
-        Surface(Modifier.fillMaxSize().padding(inner), color = Bg) {
-            if (tab == 0) ListenScreen(vm) else LibraryScreen(vm)
+        Box(
+            Modifier.fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0xFF090E27), Bg, Color(0xFF0D1029))))
+                .padding(inner)
+        ) {
+            if (showLibrary) {
+                LibraryScreen(vm = vm, onBack = { showLibrary = false })
+            } else {
+                ListenScreen(vm = vm, onOpenLibrary = { showLibrary = true })
+            }
         }
     }
 }
 
 @Composable
-private fun ListenScreen(vm: MainViewModel) {
+private fun ScreenHeader(onOpenLibrary: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("♫", color = Cyan, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "ANIME MUSIC",
+                color = Cyan,
+                fontSize = 25.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.sp
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = PanelLight,
+            border = androidx.compose.foundation.BorderStroke(1.dp, Violet.copy(alpha = .55f))
+        ) {
+            Row(
+                Modifier.clickable(onClick = onOpenLibrary).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("☷", color = Cyan, fontSize = 22.sp)
+                Spacer(Modifier.width(6.dp))
+                Text("Lista", color = Color.White, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListenScreen(vm: MainViewModel, onOpenLibrary: () -> Unit) {
     val ctx = LocalContext.current
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.listen()
@@ -97,43 +141,141 @@ private fun ListenScreen(vm: MainViewModel) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        ScreenHeader(onOpenLibrary)
+        Spacer(Modifier.height(26.dp))
         Text(
-            "♪  ANIME MUSIC", color = Cyan,
-            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold
+            "¿QUÉ CANCIÓN DE ANIME ES?",
+            color = Color.White,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center
         )
-        Text("¿Qué canción de anime es?", Modifier.padding(top = 8.dp, bottom = 24.dp))
+        Text(
+            "Reconoce openings y endings en segundos",
+            color = Muted,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 7.dp)
+        )
+        Spacer(Modifier.height(26.dp))
 
         when (val s = vm.state) {
             is UiState.Idle -> {
                 val ready = vm.token.isNotBlank()
-                Button(onClick = onMic, enabled = ready, modifier = Modifier.fillMaxWidth()) {
-                    Text("🎙  Identificar con micrófono (20 s)")
+                ListenHero(
+                    enabled = ready,
+                    onClick = onMic,
+                    onChooseFile = { fileLauncher.launch(arrayOf("audio/*")) }
+                )
+                Spacer(Modifier.height(22.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FeaturePill("♫", "Micrófono · 20 s")
+                    Spacer(Modifier.width(10.dp))
+                    FeaturePill("♫", "Archivo de audio")
                 }
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = { fileLauncher.launch(arrayOf("audio/*")) },
-                    enabled = ready, modifier = Modifier.fillMaxWidth()
-                ) { Text("Seleccionar archivo de audio") }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(25.dp))
                 TokenSection(vm)
             }
             is UiState.Listening -> {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(16.dp))
-                Text("Escuchando… ${s.secondsLeft}s")
+                StatusPanel(title = "Escuchando…", subtitle = "Mantén el teléfono cerca de la música", value = "${s.secondsLeft}s")
+                Spacer(Modifier.height(14.dp))
+                Text("Analizando el sonido", color = Cyan, fontWeight = FontWeight.SemiBold)
             }
             is UiState.Searching -> {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(16.dp))
-                Text(s.msg)
+                StatusPanel(title = s.msg, subtitle = "Esto puede tardar unos segundos", value = "♫")
+                CircularProgressIndicator(color = Cyan, modifier = Modifier.padding(top = 16.dp))
             }
             is UiState.Result -> ResultView(s, onAgain = vm::reset)
             is UiState.ThemesUnavailable -> ThemesUnavailableView(s, onRetry = vm::retryThemes, onBack = vm::reset)
             is UiState.NotFound -> Message(s.msg, vm::reset)
             is UiState.Failure -> Message("Error: ${s.msg}", vm::reset)
+        }
+        Spacer(Modifier.height(22.dp))
+        Text("ANIME MUSIC  •  DESCUBRE LA MÚSICA DETRÁS DEL ANIME", color = Muted.copy(alpha = .65f), fontSize = 9.sp, textAlign = TextAlign.Center, letterSpacing = 1.sp)
+    }
+}
+
+@Composable
+private fun ListenHero(enabled: Boolean, onClick: () -> Unit, onChooseFile: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(226.dp)
+                .background(
+                    Brush.radialGradient(listOf(Violet.copy(alpha = .28f), Cyan.copy(alpha = .09f), Color.Transparent)),
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                Modifier.size(184.dp)
+                    .background(Brush.linearGradient(listOf(Color(0xFF172B57), Color(0xFF251B55))), CircleShape)
+                    .border(2.dp, Brush.linearGradient(listOf(Cyan, Violet)), CircleShape)
+                    .clickable(enabled = enabled, onClick = onClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("♫", color = Cyan, fontSize = 66.sp, fontWeight = FontWeight.Bold)
+                    Text("IDENTIFICAR", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("20 SEGUNDOS", color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (enabled) "Toca el botón y deja sonar la canción" else "Configura tu token de AudD para comenzar",
+            color = Muted,
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(20.dp))
+        OutlinedButton(
+            onClick = onChooseFile,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Violet.copy(alpha = .8f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)
+        ) {
+            Text("▣   Seleccionar archivo de audio", fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun FeaturePill(icon: String, label: String) {
+    Surface(
+        color = Panel.copy(alpha = .85f),
+        shape = RoundedCornerShape(50),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .08f))
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, color = Cyan, fontSize = 16.sp)
+            Spacer(Modifier.width(6.dp))
+            Text(label, color = Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun StatusPanel(title: String, subtitle: String, value: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Panel,
+        shape = RoundedCornerShape(24.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Cyan.copy(alpha = .35f))
+    ) {
+        Column(Modifier.padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, color = Cyan, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(subtitle, color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
         }
     }
 }
@@ -143,104 +285,161 @@ private fun TokenSection(vm: MainViewModel) {
     var editing by remember { mutableStateOf(vm.token.isBlank()) }
     var draft by remember { mutableStateOf(vm.token) }
 
-    if (!editing) {
-        TextButton(onClick = { editing = true }) { Text("Cambiar token de AudD") }
-        return
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Panel.copy(alpha = .78f),
+        shape = RoundedCornerShape(20.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .07f))
+    ) {
+        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!editing) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("●", color = Color(0xFF57E6A5), fontSize = 10.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Servicio de reconocimiento configurado", color = Muted, fontSize = 12.sp)
+                }
+                TextButton(onClick = { editing = true }) { Text("Cambiar token de AudD", color = Cyan) }
+                return@Column
+            }
+            Text("CONFIGURACIÓN", color = Cyan, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, fontSize = 12.sp)
+            Text(
+                "Ingresa tu token gratuito de AudD. Se almacena únicamente en este teléfono.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 7.dp, bottom = 10.dp)
+            )
+            OutlinedTextField(
+                value = draft, onValueChange = { draft = it },
+                label = { Text("Token de AudD") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions.Default,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = { vm.saveToken(draft); editing = vm.token.isBlank() },
+                enabled = draft.isNotBlank(),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Guardar configuración") }
+        }
     }
-    Text(
-        "Para reconocer canciones necesitas un token gratuito de AudD (dashboard.audd.io). " +
-            "Se guarda solo en este teléfono.",
-        style = MaterialTheme.typography.bodySmall,
-        textAlign = TextAlign.Center
-    )
-    Spacer(Modifier.height(8.dp))
-    OutlinedTextField(
-        value = draft, onValueChange = { draft = it },
-        label = { Text("Token de AudD") },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions.Default,
-        modifier = Modifier.fillMaxWidth()
-    )
-    Spacer(Modifier.height(8.dp))
-    Button(
-        onClick = { vm.saveToken(draft); editing = vm.token.isBlank() },
-        enabled = draft.isNotBlank()
-    ) { Text("Guardar token") }
 }
 
 @Composable
 private fun Message(text: String, onAgain: () -> Unit) {
-    Text(text, textAlign = TextAlign.Center)
-    Spacer(Modifier.height(16.dp))
-    Button(onClick = onAgain) { Text("Volver") }
+    Surface(Modifier.fillMaxWidth(), color = Panel, shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("No se pudo completar", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+            Spacer(Modifier.height(10.dp))
+            Text(text, color = Color.White, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(18.dp))
+            Button(onClick = onAgain, modifier = Modifier.fillMaxWidth()) { Text("Volver") }
+        }
+    }
 }
 
 @Composable
 private fun ThemesUnavailableView(s: UiState.ThemesUnavailable, onRetry: () -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Text("Canción reconocida", style = MaterialTheme.typography.titleMedium, color = Cyan)
-        Spacer(Modifier.height(8.dp))
-        Text(s.song.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(s.song.artist, style = MaterialTheme.typography.titleMedium)
-        s.song.album?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        Spacer(Modifier.height(16.dp))
-        Text("No se pudo buscar el animé: ${s.msg}")
-        Spacer(Modifier.height(4.dp))
-        Text("La canción ya está identificada; reintenta la búsqueda sin volver a grabar.", style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("Reintentar búsqueda del animé") }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Volver") }
+    Surface(
+        Modifier.fillMaxWidth(),
+        color = Panel,
+        shape = RoundedCornerShape(22.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Violet.copy(alpha = .35f))
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Text("CANCIÓN RECONOCIDA", color = Cyan, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+            Spacer(Modifier.height(10.dp))
+            Text(s.song.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(s.song.artist, style = MaterialTheme.typography.titleMedium, color = Muted)
+            s.song.album?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Muted) }
+            Spacer(Modifier.height(16.dp))
+            Text("No se pudo consultar AnimeThemes", color = Color(0xFFFFC66D), fontWeight = FontWeight.SemiBold)
+            Text(s.msg, color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+            Spacer(Modifier.height(8.dp))
+            Text("La canción ya está identificada. Puedes reintentar sin volver a grabar.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Text("Reintentar búsqueda del anime")
+            }
+            OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                Text("Volver")
+            }
+        }
     }
 }
 
 @Composable
 private fun ResultView(r: UiState.Result, onAgain: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        Text(r.song.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(r.song.artist, style = MaterialTheme.typography.titleMedium)
-        r.song.album?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        Spacer(Modifier.height(16.dp))
-
+        Surface(
+            color = Panel,
+            shape = RoundedCornerShape(22.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Cyan.copy(alpha = .3f))
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text("CANCIÓN RECONOCIDA", color = Cyan, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                Text(r.song.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(r.song.artist, style = MaterialTheme.typography.titleMedium, color = Muted)
+                r.song.album?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Muted) }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
         if (r.themes.isEmpty()) {
-            Text("Esta canción no figura como opening o ending de ningún animé en AnimeThemes, así que no se guardó en la biblioteca.")
+            Text("Esta canción no figura como opening o ending en AnimeThemes. No se guardó en la biblioteca.", color = Muted)
         } else {
-            Text("Aparece en (guardado en tu biblioteca):", style = MaterialTheme.typography.titleMedium)
+            Text("APARECE EN", color = Cyan, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 12.sp)
             Spacer(Modifier.height(8.dp))
             r.themes.forEach { t ->
                 ItemCard(
                     thumbnail = t.thumbnail,
                     title = t.anime,
-                    subtitle = "${kindLabel(t.type, t.sequence)} (${t.slug})",
+                    subtitle = "${kindLabel(t.type, t.sequence)} · ${t.slug}",
                     detail = null,
                     onDelete = null
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onAgain) { Text("Identificar otra") }
+        Spacer(Modifier.height(18.dp))
+        Button(onClick = onAgain, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+            Text("Identificar otra canción")
+        }
     }
 }
 
 @Composable
-private fun LibraryScreen(vm: MainViewModel) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 24.dp)) {
-        Text(
-            "Biblioteca", color = Cyan,
-            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(12.dp))
-
+private fun LibraryScreen(vm: MainViewModel, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("♫", color = Cyan, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("MI BIBLIOTECA", color = Cyan, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                Text("${vm.library.size} temas guardados", color = Muted, fontSize = 12.sp)
+            }
+            TextButton(onClick = onBack) { Text("Volver", color = Cyan) }
+        }
+        Spacer(Modifier.height(18.dp))
         if (vm.library.isEmpty()) {
-            Text("Aún no hay canciones. Identifica una canción de anime y aparecerá aquí.")
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("♫", color = Violet, fontSize = 58.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Text("Tu biblioteca está vacía", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("Las canciones que identifiques aparecerán aquí.", color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(vm.library, key = { it.key }) { e ->
                     ItemCard(
                         thumbnail = e.thumbnail,
                         title = e.songTitle,
-                        subtitle = e.anime,
+                        subtitle = "${e.artist} · ${e.anime}",
                         detail = kindLabel(e.type, e.sequence),
                         onDelete = { vm.removeFromLibrary(e) }
                     )
@@ -258,17 +457,22 @@ private fun ItemCard(
     detail: String?,
     onDelete: (() -> Unit)?
 ) {
-    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        colors = CardDefaults.cardColors(containerColor = PanelLight),
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .06f))
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Thumbnail(thumbnail, contentDescription = subtitle)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Cyan) }
             }
             if (onDelete != null) {
-                TextButton(onClick = onDelete) { Text("✕") }
+                TextButton(onClick = onDelete) { Text("✕", color = Color(0xFFFF8298)) }
             }
         }
     }
@@ -276,10 +480,10 @@ private fun ItemCard(
 
 @Composable
 private fun Thumbnail(url: String?, contentDescription: String) {
-    val mod = Modifier.size(width = 56.dp, height = 80.dp).clip(RoundedCornerShape(8.dp))
+    val mod = Modifier.size(width = 62.dp, height = 86.dp).clip(RoundedCornerShape(10.dp))
     if (url == null) {
-        Surface(mod, color = MaterialTheme.colorScheme.surface) {
-            Box(contentAlignment = Alignment.Center) { Text("🎵") }
+        Surface(mod, color = Panel) {
+            Box(contentAlignment = Alignment.Center) { Text("♫", color = Cyan, fontSize = 28.sp) }
         }
     } else {
         AsyncImage(
