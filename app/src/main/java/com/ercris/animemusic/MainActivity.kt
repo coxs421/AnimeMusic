@@ -180,7 +180,7 @@ private fun HomeScreen(
                     ListenTimeSelector(
                         options = vm.listenOptions,
                         selected = vm.listenSeconds,
-                        onSelect = vm::setListenSeconds
+                        onSelect = vm::selectListenSeconds
                     )
                     Spacer(Modifier.height(16.dp))
                     FeaturePanel()

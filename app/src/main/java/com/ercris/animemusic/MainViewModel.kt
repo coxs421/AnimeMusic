@@ -59,7 +59,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("audd_token", token).apply()
     }
 
-    fun setListenSeconds(seconds: Int) {
+    fun selectListenSeconds(seconds: Int) {
         if (seconds !in listenOptions) return
         listenSeconds = seconds
         prefs.edit().putInt("listen_seconds", seconds).apply()
