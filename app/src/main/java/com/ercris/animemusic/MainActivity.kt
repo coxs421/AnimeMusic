@@ -535,7 +535,7 @@ private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: (
         Spacer(Modifier.height(16.dp))
 
         Spacer(Modifier.height(14.dp))
-        StreamingLinks(songTitle = r.song.title, artist = r.song.artist)
+        StreamingLinks(songTitle = r.song.title, artist = r.song.artist, animeTitle = main?.anime)
 
         // Estado: solo se muestra lo que realmente se sabe (no hay porcentaje de coincidencia en las APIs)
         Surface(
@@ -698,7 +698,7 @@ private fun LibraryScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 )
                             }
                             if (expanded) {
-                                StreamingLinks(songTitle = e.songTitle, artist = e.artist)
+                                StreamingLinks(songTitle = e.songTitle, artist = e.artist, animeTitle = e.anime)
                             }
                         }
                     }
@@ -738,9 +738,15 @@ private fun SongRow(
 }
 
 @Composable
-private fun StreamingLinks(songTitle: String, artist: String) {
+private fun StreamingLinks(songTitle: String, artist: String, animeTitle: String? = null) {
     val context = LocalContext.current
-    val query = Uri.encode("$songTitle $artist")
+    val variants = remember(songTitle, artist, animeTitle) {
+        StreamingSearch.buildVariants(songTitle, artist, animeTitle)
+    }
+    var selectedVariantIndex by remember(songTitle, artist, animeTitle) { mutableIntStateOf(0) }
+    var variantsExpanded by remember { mutableStateOf(false) }
+    val selectedVariant = variants.getOrNull(selectedVariantIndex) ?: variants.first()
+
     Column(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
@@ -755,49 +761,138 @@ private fun StreamingLinks(songTitle: String, artist: String) {
             fontSize = 11.sp,
             letterSpacing = 1.sp
         )
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Variante de búsqueda",
+                color = Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Box {
+                TextButton(onClick = { variantsExpanded = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                    Text("Cambiar ▾", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                DropdownMenu(
+                    expanded = variantsExpanded,
+                    onDismissRequest = { variantsExpanded = false }
+                ) {
+                    variants.forEachIndexed { index, variant ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(variant.label, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        variant.query,
+                                        color = Muted,
+                                        fontSize = 11.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            },
+                            onClick = {
+                                selectedVariantIndex = index
+                                variantsExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        Text(
+            selectedVariant.query,
+            color = Color.White,
+            fontSize = 12.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StreamingButton(
-                name = "YouTube",
-                modifier = Modifier.weight(1f)
-            ) {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=$query")))
+            StreamingButton(name = "YouTube", modifier = Modifier.weight(1f)) {
+                openStreamingSearch(context, "YouTube", selectedVariant.query)
             }
-            StreamingButton(
-                name = "Spotify",
-                modifier = Modifier.weight(1f)
-            ) {
-                val spotifyUri = Uri.parse("spotify:search:$query")
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, spotifyUri))
-                } catch (_: android.content.ActivityNotFoundException) {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/search/$query"))
-                    )
-                }
+            StreamingButton(name = "Spotify", modifier = Modifier.weight(1f)) {
+                openStreamingSearch(context, "Spotify", selectedVariant.query)
             }
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StreamingButton(
-                name = "Apple Music",
-                modifier = Modifier.weight(1f)
-            ) {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://music.apple.com/search?term=$query")))
+            StreamingButton(name = "Apple Music", modifier = Modifier.weight(1f)) {
+                openStreamingSearch(context, "Apple Music", selectedVariant.query)
             }
-            StreamingButton(
-                name = "Tidal",
-                modifier = Modifier.weight(1f)
-            ) {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://listen.tidal.com/search?q=$query")))
+            StreamingButton(name = "Tidal", modifier = Modifier.weight(1f)) {
+                openStreamingSearch(context, "Tidal", selectedVariant.query)
             }
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "Se abrirá la búsqueda de la canción. La disponibilidad depende del catálogo de cada servicio.",
+            "Si no encuentras la canción, cambia la variante y vuelve a buscar. La disponibilidad depende del catálogo.",
             color = Muted,
             fontSize = 11.sp
         )
+    }
+
+    /*
+     * MÉTODO ANTERIOR COMPLETO (conservado comentado para comparación):
+     *
+     * @Composable
+     * private fun StreamingLinks(songTitle: String, artist: String) {
+     *     val context = LocalContext.current
+     *     val query = Uri.encode("$songTitle $artist")
+     *     Column(Modifier.fillMaxWidth().padding(10.dp)) {
+     *         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+     *             StreamingButton(name = "YouTube", modifier = Modifier.weight(1f)) {
+     *                 context.startActivity(Intent(Intent.ACTION_VIEW,
+     *                     Uri.parse("https://www.youtube.com/results?search_query=$query")))
+     *             }
+     *             StreamingButton(name = "Spotify", modifier = Modifier.weight(1f)) {
+     *                 val spotifyUri = Uri.parse("spotify:search:$query")
+     *                 try {
+     *                     context.startActivity(Intent(Intent.ACTION_VIEW, spotifyUri))
+     *                 } catch (_: android.content.ActivityNotFoundException) {
+     *                     context.startActivity(Intent(Intent.ACTION_VIEW,
+     *                         Uri.parse("https://open.spotify.com/search/$query")))
+     *                 }
+     *             }
+     *         }
+     *         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+     *             StreamingButton(name = "Apple Music", modifier = Modifier.weight(1f)) {
+     *                 context.startActivity(Intent(Intent.ACTION_VIEW,
+     *                     Uri.parse("https://music.apple.com/search?term=$query")))
+     *             }
+     *             StreamingButton(name = "Tidal", modifier = Modifier.weight(1f)) {
+     *                 context.startActivity(Intent(Intent.ACTION_VIEW,
+     *                     Uri.parse("https://listen.tidal.com/search?q=$query")))
+     *             }
+     *         }
+     *     }
+     * }
+     *
+     * Este método enviaba una única consulta literal y no generaba variantes.
+     */
+}
+
+private fun openStreamingSearch(context: android.content.Context, platform: String, rawQuery: String) {
+    val query = Uri.encode(rawQuery)
+    val url = when (platform) {
+        "YouTube" -> "https://www.youtube.com/results?search_query=$query"
+        "Apple Music" -> "https://music.apple.com/search?term=$query"
+        "Tidal" -> "https://listen.tidal.com/search?q=$query"
+        else -> null
+    }
+
+    if (platform == "Spotify") {
+        val spotifyUri = Uri.parse("spotify:search:$query")
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, spotifyUri))
+        } catch (_: android.content.ActivityNotFoundException) {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/search/$query"))
+            )
+        }
+    } else if (url != null) {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 }
 
