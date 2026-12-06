@@ -1,10 +1,18 @@
 # Anime Music
 
-Proyecto Android inicial para identificar canciones de anime.
+App Android para identificar canciones de anime: graba 20 s con el micrófono (o usa un archivo de audio), reconoce la canción y muestra en qué animé y en qué opening/ending se usó.
 
-## Estado actual
+## Qué hace
 
-Esta primera versión contiene una pantalla inicial y la selección de archivos de audio. El botón de micrófono es todavía un marcador de posición. **Aún no existe reconocimiento musical real ni una base de datos de canciones/anime**; tampoco se deben interpretar coincidencias de demostración como detecciones reales.
+- **Reconocimiento de audio** con [AudD](https://audd.io) (micrófono o archivo de hasta ~10 MB).
+- **Animé, opening/ending y carátula** desde la API pública de [AnimeThemes](https://api.animethemes.moe) (sin clave).
+- **Biblioteca** local con las canciones ya analizadas: nombre de la canción, nombre del animé, tipo (Opening/Ending) y miniatura. Se puede borrar con ✕.
+
+Solo se guardan en la biblioteca las canciones que figuran como opening/ending en AnimeThemes. Las coincidencias dependen de que esa base de datos tenga el tema; si no está, la app lo indica.
+
+## Token de AudD
+
+Consigue un token gratuito en <https://dashboard.audd.io> y escríbelo la primera vez que abras la app. Se guarda **solo en el teléfono**: no está en el código, ni en el repositorio, ni dentro del APK (importante porque el repositorio es público y los APK del CI se pueden descargar).
 
 ## Requisitos
 
@@ -17,4 +25,4 @@ Esta primera versión contiene una pantalla inicial y la selección de archivos 
 
 En Android Studio: abrir la carpeta del repositorio y ejecutar **Build > Build APK(s)**. El APK de depuración se genera en `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions compila automáticamente en cada push a `main` y permite descargar el APK como artefacto cuando la compilación termina correctamente.
+GitHub Actions compila automáticamente en cada push a `main` y permite descargar el APK como artefacto (`AnimeMusic-debug-apk`) cuando la compilación termina correctamente.
