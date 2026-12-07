@@ -23,6 +23,14 @@ sealed interface UiState {
     data class Failure(val msg: String) : UiState
 }
 
+sealed interface AnimeAvailabilityState {
+    data object Loading : AnimeAvailabilityState
+    data class Available(val providers: List<String>, val sourceUrl: String?) : AnimeAvailabilityState
+    data object NotAvailable : AnimeAvailabilityState
+    data object NeedsApiKey : AnimeAvailabilityState
+    data class Failed(val message: String) : AnimeAvailabilityState
+}
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     var state by mutableStateOf<UiState>(UiState.Idle)
         private set
@@ -35,6 +43,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Token de AudD. Se guarda solo en el dispositivo; nunca va dentro del APK ni del repositorio. */
     var token by mutableStateOf(prefs.getString("audd_token", "") ?: "")
         private set
+
+    /** Clave de TMDB guardada solo en el dispositivo. */
+    var tmdbApiKey by mutableStateOf(prefs.getString("tmdb_api_key", "") ?: "")
+        private set
+
+    /** Región utilizada para consultar el catálogo de streaming. */
+    var watchRegion by mutableStateOf(
+        prefs.getString("watch_region", "CL") ?: "CL"
+    )
+        private set
+
+    val watchRegions = AnimeStreamingAvailability.regions
+    val watchRegionLabel: String
+        get() = watchRegions.firstOrNull { it.code == watchRegion }?.label ?: "Chile"
+
+    private var availabilityCache by mutableStateOf<Map<String, AnimeAvailabilityState>>(emptyMap())
 
     /** Duraciones de escucha permitidas, en segundos. */
     val listenOptions = listOf(6, 12)
@@ -57,6 +81,64 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveToken(value: String) {
         token = value.trim()
         prefs.edit().putString("audd_token", token).apply()
+    }
+
+    fun saveTmdbApiKey(value: String) {
+        tmdbApiKey = value.trim()
+        prefs.edit().putString("tmdb_api_key", tmdbApiKey).apply()
+        availabilityCache = emptyMap()
+    }
+
+    fun selectWatchRegion(region: String) {
+        if (watchRegions.none { it.code == region }) return
+        watchRegion = region
+        prefs.edit().putString("watch_region", region).apply()
+        availabilityCache = emptyMap()
+    }
+
+    private fun availabilityKey(animeTitle: String): String =
+        watchRegion + "|" + AnimeStreamingAvailability.normalizeTitle(animeTitle)
+
+    fun animeAvailabilityState(animeTitle: String): AnimeAvailabilityState? {
+        if (tmdbApiKey.isBlank()) return AnimeAvailabilityState.NeedsApiKey
+        return availabilityCache[availabilityKey(animeTitle)]
+    }
+
+    fun loadAnimeAvailability(animeTitle: String) {
+        if (animeTitle.isBlank()) return
+        val key = availabilityKey(animeTitle)
+        if (availabilityCache.containsKey(key)) return
+        if (tmdbApiKey.isBlank()) {
+            availabilityCache = availabilityCache + (key to AnimeAvailabilityState.NeedsApiKey)
+            return
+        }
+
+        val apiKey = tmdbApiKey
+        val region = watchRegion
+        availabilityCache = availabilityCache + (key to AnimeAvailabilityState.Loading)
+        viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    AnimeStreamingAvailability.findProviders(animeTitle, apiKey, region)
+                }
+                val state = if (result.providers.isEmpty()) {
+                    AnimeAvailabilityState.NotAvailable
+                } else {
+                    AnimeAvailabilityState.Available(result.providers, result.sourceUrl)
+                }
+                availabilityCache = availabilityCache + (key to state)
+            } catch (e: Exception) {
+                availabilityCache = availabilityCache + (
+                    key to AnimeAvailabilityState.Failed(e.message ?: "No se pudo consultar la disponibilidad.")
+                )
+            }
+        }
+    }
+
+    fun retryAnimeAvailability(animeTitle: String) {
+        val key = availabilityKey(animeTitle)
+        availabilityCache = availabilityCache - key
+        loadAnimeAvailability(animeTitle)
     }
 
     fun selectListenSeconds(seconds: Int) {
