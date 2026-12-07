@@ -672,6 +672,21 @@ private fun SettingsScreen(vm: MainViewModel, onToken: () -> Unit, onTmdbKey: ()
             Modifier.fillMaxWidth(),
             color = Panel.copy(alpha = 0.92f),
             shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Cyan.copy(alpha = 0.35f))
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("TMDB", color = Color(0xFF90CEA1), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                Text(
+                    "Este producto utiliza la API de TMDB, pero no está respaldado ni certificado por TMDB. " +
+                        "Los datos de disponibilidad de streaming son proporcionados por JustWatch.",
+                    color = Muted, fontSize = 11.sp
+                )
+            }
+        }
+        Surface(
+            Modifier.fillMaxWidth(),
+            color = Panel.copy(alpha = 0.92f),
+            shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.dp, Violet.copy(alpha = 0.55f))
         ) {
             Column(Modifier.padding(16.dp)) {
@@ -883,18 +898,17 @@ private fun AnimeAvailabilityPanel(animeTitle: String, vm: MainViewModel) {
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
+                val sourceUrl = state.sourceUrl
                 Text(
                     "Datos de disponibilidad: JustWatch, mediante TMDB",
                     color = Muted,
                     fontSize = 9.sp,
-                    modifier = Modifier
-                        .padding(top = 3.dp)
-                        .then(
-                            if (state.sourceUrl.isNullOrBlank()) Modifier
-                            else Modifier.clickable {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(state.sourceUrl)))
-                            }
-                        )
+                    modifier = Modifier.padding(top = 3.dp).then(
+                        if (sourceUrl.isNullOrBlank()) Modifier
+                        else Modifier.clickable {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sourceUrl)))
+                        }
+                    )
                 )
             }
             AnimeAvailabilityState.NotAvailable -> {
