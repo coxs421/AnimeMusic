@@ -677,7 +677,7 @@ private fun SettingsScreen(vm: MainViewModel, onToken: () -> Unit, onTmdbKey: ()
             Column(Modifier.padding(16.dp)) {
                 Text("TMDB", color = Color(0xFF90CEA1), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                 Text(
-                    "Este producto utiliza la API de TMDB, pero no está respaldado ni certificado por TMDB. " +
+                    "This product uses the TMDB API but is not endorsed or certified by TMDB. " +
                         "Los datos de disponibilidad de streaming son proporcionados por JustWatch.",
                     color = Muted, fontSize = 11.sp
                 )
@@ -898,18 +898,24 @@ private fun AnimeAvailabilityPanel(animeTitle: String, vm: MainViewModel) {
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
-                val sourceUrl = state.sourceUrl
-                Text(
-                    "Datos de disponibilidad: JustWatch, mediante TMDB",
-                    color = Muted,
-                    fontSize = 9.sp,
-                    modifier = Modifier.padding(top = 3.dp).then(
-                        if (sourceUrl.isNullOrBlank()) Modifier
-                        else Modifier.clickable {
+                val sourceUrl = state.sourceUrl?.takeIf { it.isNotBlank() }
+                if (sourceUrl != null) {
+                    Text(
+                        "Datos de disponibilidad: JustWatch, mediante TMDB",
+                        color = Muted,
+                        fontSize = 9.sp,
+                        modifier = Modifier.padding(top = 3.dp).clickable {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sourceUrl)))
                         }
                     )
-                )
+                } else {
+                    Text(
+                        "Datos de disponibilidad: JustWatch, mediante TMDB",
+                        color = Muted,
+                        fontSize = 9.sp,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
             }
             AnimeAvailabilityState.NotAvailable -> {
                 Text("Sin plataformas confirmadas para este país.", color = Muted, fontSize = 11.sp)
