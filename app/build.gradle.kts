@@ -11,8 +11,8 @@ android {
         applicationId = "com.ercris.animemusic"
         minSdk = 23
         targetSdk = 35
-        versionCode = 56
-        versionName = "0.56-beta"
+        versionCode = 57
+        versionName = "0.57-beta"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -34,4 +34,5 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
