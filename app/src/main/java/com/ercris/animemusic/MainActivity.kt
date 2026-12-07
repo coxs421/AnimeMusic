@@ -162,7 +162,10 @@ private fun App(vm: MainViewModel) {
                 if (!showingResult) {
                     AppBottomNavigation(
                         selected = selectedTab,
-                        onSelect = { selectedTab = it },
+                        onSelect = { tab ->
+                            if (tab == 0 && selectedTab != 0 && vm.state is UiState.Result) vm.reset()
+                            selectedTab = tab
+                        },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
