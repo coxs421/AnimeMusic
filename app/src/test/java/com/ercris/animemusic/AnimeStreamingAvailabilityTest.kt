@@ -23,7 +23,7 @@ class AnimeStreamingAvailabilityTest {
                 .put(JSONObject().put("id", 100).put("name", "Spy Family").put("original_name", "Spy Family"))
                 .put(JSONObject().put("id", 200).put("name", "SPY x FAMILY").put("original_name", "SPY×FAMILY"))
         )
-        assertEquals(200, AnimeStreamingAvailability.findExactTvId(search, "SPY×FAMILY"))
+        assertEquals(200, AnimeStreamingAvailability.findExactTvId(search, "SPY×FAMILY") ?: -1)
         assertNull(AnimeStreamingAvailability.findExactTvId(search, "SPY Family"))
     }
 
