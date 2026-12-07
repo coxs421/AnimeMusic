@@ -465,7 +465,7 @@ private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: (
             }
         }
 
-        Row(Modifier.fillMaxWidth().heightIn(min = 132.dp, max = 166.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 132.dp).height(IntrinsicSize.Min)) {
             Box(
                 Modifier.weight(0.42f).fillMaxHeight()
                     .clip(RoundedCornerShape(18.dp))
@@ -490,7 +490,7 @@ private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: (
             }
             Spacer(Modifier.width(11.dp))
             Column(
-                Modifier.weight(0.58f).fillMaxHeight(),
+                Modifier.weight(0.58f).padding(vertical = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 InfoField("CANCIÓN", r.song.title) {
