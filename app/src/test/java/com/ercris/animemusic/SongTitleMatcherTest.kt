@@ -1,0 +1,59 @@
+package com.ercris.animemusic
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SongTitleMatcherTest {
+    @Test fun removesKnownVersionLabels() {
+        assertEquals("TOGE", SongTitleMatcher.baseTitle("TOGE (Instrumental)"))
+        assertEquals("Duvet", SongTitleMatcher.baseTitle("Duvet (TV Size)"))
+        assertEquals("Duvet", SongTitleMatcher.baseTitle("Duvet (TV Size) [Instrumental]"))
+        assertEquals("Again", SongTitleMatcher.baseTitle("Again - Off Vocal"))
+        assertEquals("Song", SongTitleMatcher.baseTitle("Song feat. Guest Artist"))
+    }
+
+    @Test fun exactAndBaseMatchesHavePriority() {
+        assertEquals(3, SongTitleMatcher.matchScore("TOGE", "Artist", "TOGE", emptyList()))
+        assertEquals(2, SongTitleMatcher.matchScore("TOGE (Instrumental)", "Artist", "TOGE", emptyList()))
+        assertEquals(2, SongTitleMatcher.matchScore("Duvet (TV Size)", "Artist", "Duvet", emptyList()))
+    }
+
+    @Test fun normalizesDiacriticsAndFullWidthCharacters() {
+        assertEquals(SongTitleMatcher.normalize("Tōge"), SongTitleMatcher.normalize("Toge"))
+        assertEquals(SongTitleMatcher.normalize("ＴＯＧＥ"), SongTitleMatcher.normalize("TOGE"))
+        assertEquals(3, SongTitleMatcher.matchScore("Tōge", "Artist", "Toge", emptyList()))
+    }
+
+    @Test fun fuzzyMatchRequiresArtistAndMultipleWords() {
+        assertEquals(
+            1,
+            SongTitleMatcher.matchScore(
+                "The Beautiful World", "Utada Hikaru",
+                "Beautiful World", listOf("Utada Hikaru")
+            )
+        )
+        assertNull(
+            SongTitleMatcher.matchScore(
+                "The Beautiful World", "Utada Hikaru",
+                "Beautiful World", listOf("Different Artist")
+            )
+        )
+        assertNull(
+            SongTitleMatcher.matchScore(
+                "Wind", "Akeboshi", "Winds", listOf("Akeboshi")
+            )
+        )
+    }
+
+    @Test fun rejectsUnrelatedAndGenericTitles() {
+        assertNull(SongTitleMatcher.matchScore("TOGE", "Artist", "Other Song", listOf("Artist")))
+        assertNull(SongTitleMatcher.matchScore("Silhouette", "Artist", "Silhouettes", listOf("Artist")))
+        assertNull(SongTitleMatcher.matchScore("Blue Bird", "Artist A", "Blue Birds", listOf("Artist B")))
+    }
+
+    @Test fun supportsJapaneseTitlesAndPunctuation() {
+        assertEquals(3, SongTitleMatcher.matchScore("青のすみか", "Tatsuya Kitani", "青のすみか", emptyList()))
+        assertEquals(3, SongTitleMatcher.matchScore("零-zero-", "Artist", "零 ZERO", emptyList()))
+    }
+}
