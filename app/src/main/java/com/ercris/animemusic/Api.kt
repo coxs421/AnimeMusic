@@ -49,8 +49,6 @@ object Api {
         }
     }
 
-    private fun norm(s: String) = SongTitleMatcher.normalize(s)
-
     /** Reintenta ante errores temporales HTTP o fallos de red. */
     private fun executeWithRetry(req: Request, attempts: Int = 2): okhttp3.Response {
         var last: Exception? = null
@@ -164,7 +162,16 @@ object Api {
                 if (score == 0) null else Triple(item, score, if ((romajiScore ?: 0) >= (nativeScore ?: 0)) romaji else native)
             }
             val bestScore = scoredSongs.maxOfOrNull { it.second } ?: return emptyList()
-            val chosen = scoredSongs.filter { it.second == bestScore }
+            val bestCandidates = scoredSongs.filter { it.second == bestScore }
+            val withArtist = bestCandidates.filter { candidate ->
+                val performances = candidate.first.optJSONArray("performances")
+                val artists = (0 until (performances?.length() ?: 0)).mapNotNull { p ->
+                    performances?.optJSONObject(p)?.optJSONObject("artist")
+                        ?.optJSONObject("name")?.optString("main")?.takeIf { it.isNotBlank() }
+                }
+                SongTitleMatcher.artistMatches(song.artist, artists)
+            }
+            val chosen = withArtist.ifEmpty { bestCandidates }
 
             return chosen.flatMap { (item, _, matchedTitle) ->
                 val themes = item.optJSONArray("animethemes") ?: return@flatMap emptyList()
@@ -220,7 +227,15 @@ object Api {
                 if (score == 0) null else Triple(item, score, title)
             }
             val bestScore = scoredSongs.maxOfOrNull { it.second } ?: return emptyList()
-            val chosen = scoredSongs.filter { it.second == bestScore }
+            val bestCandidates = scoredSongs.filter { it.second == bestScore }
+            val withArtist = bestCandidates.filter { candidate ->
+                val artistsJson = candidate.first.optJSONArray("artists")
+                val artists = (0 until (artistsJson?.length() ?: 0)).mapNotNull { i ->
+                    artistsJson?.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }
+                }
+                SongTitleMatcher.artistMatches(song.artist, artists)
+            }
+            val chosen = withArtist.ifEmpty { bestCandidates }
 
             return chosen.flatMap { (s, _, matchedTitle) ->
                 val themes = s.optJSONArray("animethemes")
