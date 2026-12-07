@@ -39,6 +39,11 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -108,7 +113,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App(vm: MainViewModel) {
     val ctx = LocalContext.current
-    var showLibrary by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 Inicio, 1 Biblioteca, 2 Ajustes
     var showToken by remember { mutableStateOf(false) }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -125,25 +130,40 @@ private fun App(vm: MainViewModel) {
         }
     }
 
-    val isHome = !showLibrary && vm.state !is UiState.Result
+    val showingResult = selectedTab == 0 && vm.state is UiState.Result
     CompositionLocalProvider(LocalContentColor provides Color.White) {
-        SkyBackground(showTorii = isHome) {
+        SkyBackground(showTorii = selectedTab == 0 && !showingResult) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                val state = vm.state
                 when {
-                    showLibrary -> {
-                        BackHandler { showLibrary = false }
-                        LibraryScreen(vm = vm, onBack = { showLibrary = false })
+                    selectedTab == 1 -> {
+                        BackHandler { selectedTab = 0 }
+                        LibraryScreen(vm = vm, onBack = { selectedTab = 0 })
                     }
-                    state is UiState.Result -> {
+                    selectedTab == 2 -> {
+                        BackHandler { selectedTab = 0 }
+                        SettingsScreen(vm = vm, onOpenToken = { showToken = true })
+                    }
+                    vm.state is UiState.Result -> {
                         BackHandler { vm.reset() }
-                        ResultScreen(r = state, onBack = vm::reset, onOpenLibrary = { showLibrary = true })
+                        ResultScreen(
+                            r = vm.state as UiState.Result,
+                            onBack = vm::reset,
+                            onOpenLibrary = { selectedTab = 1 }
+                        )
                     }
                     else -> HomeScreen(
                         vm = vm,
                         onMic = onMic,
-                        onOpenLibrary = { showLibrary = true },
+                        onOpenLibrary = { selectedTab = 1 },
                         onOpenToken = { showToken = true }
+                    )
+                }
+
+                if (!showingResult) {
+                    AppBottomNavigation(
+                        selected = selectedTab,
+                        onSelect = { selectedTab = it },
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
             }
@@ -158,6 +178,50 @@ private fun App(vm: MainViewModel) {
     }
 }
 
+@Composable
+private fun AppBottomNavigation(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    NavigationBar(
+        modifier = modifier.fillMaxWidth(),
+        containerColor = Bg.copy(alpha = 0.97f),
+        tonalElevation = 0.dp
+    ) {
+        NavigationBarItem(
+            selected = selected == 0,
+            onClick = { onSelect(0) },
+            icon = { Icon(Icons.Filled.Home, contentDescription = "Inicio") },
+            label = { Text("Inicio") },
+            colors = NavigationBarItemDefaults.colors(
+                selectedIconColor = Cyan, selectedTextColor = Cyan,
+                indicatorColor = PanelLight, unselectedIconColor = Muted, unselectedTextColor = Muted
+            )
+        )
+        NavigationBarItem(
+            selected = selected == 1,
+            onClick = { onSelect(1) },
+            icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Biblioteca") },
+            label = { Text("Biblioteca") },
+            colors = NavigationBarItemDefaults.colors(
+                selectedIconColor = Cyan, selectedTextColor = Cyan,
+                indicatorColor = PanelLight, unselectedIconColor = Muted, unselectedTextColor = Muted
+            )
+        )
+        NavigationBarItem(
+            selected = selected == 2,
+            onClick = { onSelect(2) },
+            icon = { Icon(Icons.Filled.Settings, contentDescription = "Ajustes") },
+            label = { Text("Ajustes") },
+            colors = NavigationBarItemDefaults.colors(
+                selectedIconColor = Cyan, selectedTextColor = Cyan,
+                indicatorColor = PanelLight, unselectedIconColor = Muted, unselectedTextColor = Muted
+            )
+        )
+    }
+}
+
 // ───────────────────────── Inicio ─────────────────────────
 
 @Composable
@@ -168,17 +232,33 @@ private fun HomeScreen(
     onOpenToken: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .padding(bottom = 84.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         HomeHeader(libraryCount = vm.library.size, onOpenLibrary = onOpenLibrary, onOpenToken = onOpenToken)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(4.dp))
 
-        when (val s = vm.state) {
+        when (val state = vm.state) {
             is UiState.Idle, is UiState.Listening, is UiState.Searching -> {
-                HeroButton(state = s, onClick = onMic)
-                Spacer(Modifier.height(8.dp))
-                if (s is UiState.Idle) {
+                // La mascota ocupa el área protagonista, como en la maqueta de inicio.
+                Box(Modifier.fillMaxWidth().height(370.dp)) {
+                    Image(
+                        painter = painterResource(R.drawable.mascot),
+                        contentDescription = "Mascota de Anime Music",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(270.dp).align(Alignment.TopCenter)
+                            .clip(CircleShape)
+                            .border(2.dp, NeonBrush, CircleShape)
+                    )
+                    HeroButton(
+                        state = state,
+                        onClick = onMic,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
+                if (state is UiState.Idle) {
                     ListenTimeSelector(
                         options = vm.listenOptions,
                         selected = vm.listenSeconds,
@@ -188,9 +268,9 @@ private fun HomeScreen(
                     FeaturePanel()
                 }
             }
-            is UiState.ThemesUnavailable -> ThemesUnavailableCard(s, onRetry = vm::retryThemes, onBack = vm::reset)
-            is UiState.NotFound -> MessageCard("No se reconoció la canción", s.msg, vm::reset)
-            is UiState.Failure -> MessageCard("No se pudo completar", s.msg, vm::reset)
+            is UiState.ThemesUnavailable -> ThemesUnavailableCard(state, onRetry = vm::retryThemes, onBack = vm::reset)
+            is UiState.NotFound -> MessageCard("No se reconoció la canción", state.msg, vm::reset)
+            is UiState.Failure -> MessageCard("No se pudo completar", state.msg, vm::reset)
             is UiState.Result -> Unit
         }
 
@@ -227,12 +307,7 @@ private fun HomeHeader(libraryCount: Int, onOpenLibrary: () -> Unit, onOpenToken
                 modifier = Modifier.offset(y = (-6).dp)
             )
         }
-        Image(
-            painter = painterResource(R.drawable.mascot),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(84.dp).clip(RoundedCornerShape(26.dp)).border(2.dp, NeonBrush, RoundedCornerShape(26.dp))
-        )
+        Text("♫", color = Cyan, fontSize = 38.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(12.dp))
         Box {
             NeonIconButton(onClick = { menuOpen = true }) {
@@ -266,7 +341,7 @@ private fun NeonIconButton(onClick: () -> Unit, content: @Composable () -> Unit)
 
 /** Botón central grande con ondas de sonido a los lados. Cambia según el estado. */
 @Composable
-private fun HeroButton(state: UiState, onClick: () -> Unit) {
+private fun HeroButton(state: UiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "hero")
     val pulse by transition.animateFloat(
         initialValue = 1f, targetValue = 1.05f,
@@ -281,7 +356,7 @@ private fun HeroButton(state: UiState, onClick: () -> Unit) {
     val busy = state !is UiState.Idle
 
     Box(
-        Modifier.fillMaxWidth().height(260.dp)
+        modifier.fillMaxWidth().height(260.dp)
             .drawBehind {
                 // Ondas laterales: estáticas en reposo, animadas al escuchar
                 val cx = size.width / 2
@@ -642,50 +717,124 @@ private fun PrimaryButton(text: String, icon: ImageVector?, onClick: () -> Unit)
 
 @Composable
 private fun LibraryScreen(vm: MainViewModel, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
+    var favoritesOnly by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val visibleEntries = vm.library.filter { entry ->
+        val matchesQuery = query.isBlank() ||
+            listOf(entry.songTitle, entry.artist, entry.anime, kindLabel(entry.type, entry.sequence))
+                .any { it.contains(query, ignoreCase = true) }
+        matchesQuery && (!favoritesOnly || entry.isFavorite)
+    }
+
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp).padding(bottom = 84.dp)
+    ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             NeonIconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
             }
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text("Mi biblioteca", fontStyle = FontStyle.Italic, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
-                Text("${vm.library.size} temas guardados", color = Muted, fontSize = 13.sp)
+                Text("Mi Biblioteca", fontStyle = FontStyle.Italic, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
+                Text("${vm.library.size} canciones encontradas", color = Muted, fontSize = 13.sp)
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
-        if (vm.library.isEmpty()) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("Buscar canción, artista o anime", color = Muted) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = Cyan) },
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Cyan,
+                unfocusedBorderColor = Violet.copy(alpha = 0.55f),
+                cursorColor = Cyan,
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White
+            )
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel.copy(alpha = 0.8f))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            listOf("Canciones encontradas", "Favoritos").forEachIndexed { index, label ->
+                val selected = favoritesOnly == (index == 1)
+                Box(
+                    Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                        .background(if (selected) Brush.horizontalGradient(listOf(Cyan.copy(alpha = 0.28f), Violet.copy(alpha = 0.28f))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                        .clickable { favoritesOnly = index == 1 }
+                        .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        label,
+                        color = if (selected) Cyan else Muted,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        if (visibleEntries.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(
                         painter = painterResource(R.drawable.mascot),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(120.dp).clip(RoundedCornerShape(32.dp)).border(2.dp, NeonBrush, RoundedCornerShape(32.dp))
+                        modifier = Modifier.size(112.dp).clip(RoundedCornerShape(28.dp))
+                            .border(2.dp, NeonBrush, RoundedCornerShape(28.dp))
                     )
                     Spacer(Modifier.height(14.dp))
-                    Text("Tu biblioteca está vacía", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     Text(
-                        "Las canciones que identifiques aparecerán aquí.",
-                        color = Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)
+                        when {
+                            query.isNotBlank() -> "No hay resultados"
+                            favoritesOnly -> "Aún no tienes favoritos"
+                            else -> "Tu biblioteca está vacía"
+                        },
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp
+                    )
+                    Text(
+                        when {
+                            query.isNotBlank() -> "Prueba con otro título, artista o anime."
+                            favoritesOnly -> "Marca canciones con la estrella para guardarlas aquí."
+                            else -> "Las canciones que identifiques aparecerán aquí."
+                        },
+                        color = Muted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 6.dp)
                     )
                 }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(vm.library, key = { it.key }) { e ->
+                items(visibleEntries, key = { it.key }) { entry ->
                     Surface(
                         color = Panel.copy(alpha = 0.9f),
                         shape = RoundedCornerShape(20.dp),
                         border = BorderStroke(1.dp, Violet.copy(alpha = 0.5f))
                     ) {
                         Column(Modifier.padding(10.dp)) {
-                            var expanded by remember(e.key) { mutableStateOf(false) }
+                            var expanded by remember(entry.key) { mutableStateOf(false) }
                             SongRow(
-                                thumbnail = e.thumbnail, title = e.songTitle,
-                                line2 = e.artist, line3 = e.anime,
-                                type = e.type, sequence = e.sequence,
-                                onDelete = { vm.removeFromLibrary(e) }
+                                thumbnail = entry.thumbnail,
+                                title = entry.songTitle,
+                                line2 = entry.artist,
+                                line3 = entry.anime,
+                                type = entry.type,
+                                sequence = entry.sequence,
+                                onDelete = { vm.removeFromLibrary(entry) },
+                                isFavorite = entry.isFavorite,
+                                onFavorite = { vm.toggleFavorite(entry) }
                             )
                             TextButton(
                                 onClick = { expanded = !expanded },
@@ -698,13 +847,67 @@ private fun LibraryScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 )
                             }
                             if (expanded) {
-                                StreamingLinks(songTitle = e.songTitle, artist = e.artist, animeTitle = e.anime)
+                                StreamingLinks(songTitle = entry.songTitle, artist = entry.artist, animeTitle = entry.anime)
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsScreen(vm: MainViewModel, onOpenToken: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 18.dp).padding(bottom = 92.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("Ajustes", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Configura el reconocimiento de Anime Music", color = Muted, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(22.dp))
+        Surface(
+            Modifier.fillMaxWidth(),
+            color = Panel.copy(alpha = 0.92f),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Cyan.copy(alpha = 0.55f))
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text("CUENTA DE RECONOCIMIENTO", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("Token de AudD", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (vm.token.isBlank()) "No se ha configurado un token." else "Token guardado de forma cifrada en este dispositivo.",
+                    color = Muted,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(12.dp))
+                PrimaryButton("Configurar token", icon = Icons.Filled.Settings, onClick = onOpenToken)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Surface(
+            Modifier.fillMaxWidth(),
+            color = Panel.copy(alpha = 0.92f),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Violet.copy(alpha = 0.55f))
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text("RECONOCIMIENTO", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("Tiempo de escucha", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Duración de captura de audio antes de consultar AudD.", color = Muted, fontSize = 13.sp)
+                Spacer(Modifier.height(14.dp))
+                ListenTimeSelector(
+                    options = vm.listenOptions,
+                    selected = vm.listenSeconds,
+                    onSelect = vm::selectListenSeconds
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Anime Music · Versión 0.41", color = Muted, fontSize = 12.sp)
     }
 }
 
@@ -717,7 +920,9 @@ private fun SongRow(
     type: String,
     sequence: Int?,
     onDelete: (() -> Unit)?,
-    line3: String? = null
+    line3: String? = null,
+    isFavorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null
 ) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Thumb(thumbnail)
@@ -728,6 +933,15 @@ private fun SongRow(
             line3?.let { Text(it, color = Muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Spacer(Modifier.height(5.dp))
             TypePill(type, sequence)
+        }
+        if (onFavorite != null) {
+            IconButton(onClick = onFavorite) {
+                Icon(
+                    if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = if (isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
+                    tint = if (isFavorite) Color(0xFFFFD76A) else Muted
+                )
+            }
         }
         if (onDelete != null) {
             IconButton(onClick = onDelete) {
