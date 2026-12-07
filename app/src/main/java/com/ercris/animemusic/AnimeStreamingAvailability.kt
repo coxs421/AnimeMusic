@@ -64,7 +64,7 @@ object AnimeStreamingAvailability {
         val names = extractProviders(regionData)
         return AnimeAvailability(
             providers = names,
-            sourceUrl = regionData.optString("link").ifBlank { null }
+            sourceUrl = regionData.optString("link").takeIf { it.isNotBlank() }
         )
     }
 
@@ -115,7 +115,7 @@ object AnimeStreamingAvailability {
                 val name = providers.optJSONObject(index)?.optString("provider_name")
                     ?.trim().orEmpty()
                 if (name.isNotBlank()) {
-                    names.putIfAbsent(normalizeTitle(name), name)
+                    if (!names.containsKey(normalizeTitle(name))) names[normalizeTitle(name)] = name
                 }
             }
         }
