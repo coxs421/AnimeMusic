@@ -945,7 +945,7 @@ private fun SongRow(
                         tint = Color(0xFFFFD76A)
                     )
                 } else {
-                    Text("☆", color = Muted, fontSize = 25.sp)
+                    Icon(Icons.Filled.Star, contentDescription = "Añadir a favoritos", tint = Muted)
                 }
             }
         }
