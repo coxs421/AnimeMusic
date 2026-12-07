@@ -5,8 +5,8 @@ import java.util.Locale
 
 /**
  * Comparación conservadora de títulos AudD/AnimeThemes.
- * 3 = título exacto normalizado; 2 = título base sin etiqueta de versión;
- * 1 = similitud por palabras confirmada por el artista; null = sin coincidencia.
+ * 3 = título exacto; 2 = título base sin etiqueta de versión;
+ * 1 = similitud por palabras. Todos los niveles requieren artista acreditado.
  */
 internal object SongTitleMatcher {
     private val versionTag = Regex(
@@ -48,17 +48,20 @@ internal object SongTitleMatcher {
         candidateArtists: List<String>
     ): Int? {
         if (normalize(requestedTitle).isBlank() || normalize(candidateTitle).isBlank()) return null
+
+        // El artista es una condición obligatoria, incluso para títulos exactos
+        // o variantes normalizadas. El título por sí solo nunca atribuye un anime.
+        if (!artistMatches(requestedArtist, candidateArtists)) return null
+
         if (normalize(requestedTitle) == normalize(candidateTitle)) return 3
 
         val requestedBase = normalize(baseTitle(requestedTitle))
         val candidateBase = normalize(baseTitle(candidateTitle))
         if (requestedBase.isNotBlank() && requestedBase == candidateBase) return 2
 
-        if (!artistMatches(requestedArtist, candidateArtists)) return null
         val requestedTokens = tokens(baseTitle(requestedTitle))
         val candidateTokens = tokens(baseTitle(candidateTitle))
-        // No aplicar similitud aproximada a títulos de una sola palabra:
-        // evita falsos positivos en nombres genéricos como "Wind" o "Silhouette".
+        // No aplicar similitud aproximada a títulos de una sola palabra.
         if (requestedTokens.size < 2 || candidateTokens.size < 2) return null
         val union = requestedTokens union candidateTokens
         val overlap = requestedTokens intersect candidateTokens
