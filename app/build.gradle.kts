@@ -11,8 +11,8 @@ android {
         applicationId = "com.ercris.animemusic"
         minSdk = 23
         targetSdk = 35
-        versionCode = 55
-        versionName = "0.55-beta"
+        versionCode = 56
+        versionName = "0.56-beta"
     }
     buildFeatures { compose = true }
     compileOptions {
