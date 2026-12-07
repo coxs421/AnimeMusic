@@ -13,7 +13,8 @@ data class LibraryEntry(
     val type: String,
     val sequence: Int?,
     val thumbnail: String?,
-    val savedAt: Long
+    val savedAt: Long,
+    val isFavorite: Boolean = false
 ) {
     val key get() = "$songTitle|$artist|$anime|$type|$sequence".lowercase()
 }
@@ -80,6 +81,7 @@ class LibraryStore(context: Context) {
                 put("sequence", e.sequence ?: JSONObject.NULL)
                 put("thumbnail", e.thumbnail ?: "")
                 put("savedAt", e.savedAt)
+                put("isFavorite", e.isFavorite)
             })
         }
         return arr.toString()
@@ -96,7 +98,8 @@ class LibraryStore(context: Context) {
                 type = o.optString("type"),
                 sequence = if (o.isNull("sequence")) null else o.optInt("sequence"),
                 thumbnail = o.optString("thumbnail").ifBlank { null },
-                savedAt = o.optLong("savedAt")
+                savedAt = o.optLong("savedAt"),
+                isFavorite = o.optBoolean("isFavorite", false)
             )
         }
     }
