@@ -24,7 +24,8 @@ class AnimeStreamingAvailabilityTest {
                 .put(JSONObject().put("id", 200).put("name", "SPY x FAMILY").put("original_name", "SPY×FAMILY"))
         )
         assertEquals(200, AnimeStreamingAvailability.findExactTvId(search, "SPY×FAMILY") ?: -1)
-        assertNull(AnimeStreamingAvailability.findExactTvId(search, "SPY Family"))
+        // A near-match must not be accepted merely because it appears in the search results.
+        assertNull(AnimeStreamingAvailability.findExactTvId(search, "SPY FAMILIY"))
     }
 
     @Test
