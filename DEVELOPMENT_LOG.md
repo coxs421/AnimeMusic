@@ -18,6 +18,7 @@
 - **Interfaz:** sección de plataformas de anime en Resultado de identificación y dentro de la expansión de cada canción de Biblioteca. Ajustes incorpora clave TMDB y país de catálogo; Chile es el valor inicial. Se conserva la búsqueda musical existente (YouTube, Spotify, Apple Music y Tidal).
 - **Atribución:** se incorpora el aviso de uso de API TMDB y la referencia a JustWatch, junto con el enlace regional de TMDB cuando está disponible.
 - **Pruebas:** normalización de SPY×FAMILY, selección exacta de serie, inclusión de streaming/free/ads, exclusión de rent/buy y eliminación de proveedores duplicados.
-- **Validación pendiente:** CI, pruebas unitarias y compilación APK.
+- **Incidencia de CI:** la primera ejecución falló en `selectsOnlyAnExactTvTitleMatch` porque la aserción negativa consultaba “Spy Family”, que era precisamente el título exacto de otro resultado de la fixture. Se corrigió el dato de prueba para usar un título cercano pero distinto (“SPY FAMILIY”); no se modificó la lógica de producción.
+- **Validación pendiente:** repetir CI, pruebas unitarias y compilación APK después de la corrección.
 - **Estado:** implementado en rama `feature/anime-streaming-availability`; pendiente de CI y revisión del usuario.
-- **Lección aprendida:** la presencia de una ficha de una serie no demuestra disponibilidad de streaming; se requiere comprobar los proveedores en el país seleccionado.
+- **Lección aprendida:** los tests de coincidencia exacta deben usar casos negativos realmente distintos de todos los títulos presentes en la fixture.
