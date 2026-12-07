@@ -945,7 +945,7 @@ private fun SongRow(
                         tint = Color(0xFFFFD76A)
                     )
                 } else {
-                    Text("☆", contentDescription = null, color = Muted, fontSize = 25.sp)
+                    Text("☆", color = Muted, fontSize = 25.sp)
                 }
             }
         }
