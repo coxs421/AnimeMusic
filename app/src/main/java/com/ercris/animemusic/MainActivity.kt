@@ -188,7 +188,7 @@ private fun BottomNavigationBar(selectedTab: Int, onSelect: (Int) -> Unit) {
 private fun HomeScreen(vm: MainViewModel, onMic: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Image(
-            painter = painterResource(R.drawable.mascot),
+            painter = painterResource(R.drawable.home_background),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().alpha(0.62f)
