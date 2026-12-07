@@ -8,3 +8,16 @@
 - **Validación pendiente:** ejecutar pruebas unitarias y compilación Android CI en el PR.
 - **Estado:** implementado en rama; pendiente de CI y revisión del usuario.
 - **Lección aprendida:** nunca inferir la relación canción-anime únicamente a partir del título; exigir validación de los créditos del intérprete.
+
+
+## Iteración 57 — 0.57-beta
+- **Objetivo:** mostrar las plataformas donde puede visualizarse el anime asociado a una canción identificada.
+- **Referencia funcional:** “Mixed Nuts” — Official HIGE DANdism → SPY×FAMILY; región inicial Chile (CL).
+- **Fuente de disponibilidad:** TMDB Watch Providers, cuyos datos de disponibilidad se basan en JustWatch. La integración requiere una clave API v3 de TMDB, guardada localmente en el dispositivo.
+- **Comportamiento:** buscar la serie por el título de AnimeThemes con coincidencia exacta normalizada; consultar proveedores de la región seleccionada; mostrar únicamente nombres de servicios con streaming incluido, gratuito o con anuncios. Se excluyen alquiler y compra. No se atribuye disponibilidad si no hay coincidencia exacta o el proveedor no está confirmado para la región.
+- **Interfaz:** sección de plataformas de anime en Resultado de identificación y dentro de la expansión de cada canción de Biblioteca. Ajustes incorpora clave TMDB y país de catálogo; Chile es el valor inicial. Se conserva la búsqueda musical existente (YouTube, Spotify, Apple Music y Tidal).
+- **Atribución:** se incorpora el aviso de uso de API TMDB y la referencia a JustWatch, junto con el enlace regional de TMDB cuando está disponible.
+- **Pruebas:** normalización de SPY×FAMILY, selección exacta de serie, inclusión de streaming/free/ads, exclusión de rent/buy y eliminación de proveedores duplicados.
+- **Validación pendiente:** CI, pruebas unitarias y compilación APK.
+- **Estado:** implementado en rama `feature/anime-streaming-availability`; pendiente de CI y revisión del usuario.
+- **Lección aprendida:** la presencia de una ficha de una serie no demuestra disponibilidad de streaming; se requiere comprobar los proveedores en el país seleccionado.
