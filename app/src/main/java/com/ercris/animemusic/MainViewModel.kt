@@ -108,8 +108,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         state = UiState.Searching("Buscando en openings y endings…")
         try {
             val themes = withContext(Dispatchers.IO) { Api.findAnimeThemes(song) }
-            if (themes.isNotEmpty()) addToLibrary(song, themes)
-            state = UiState.Result(song, themes)
+            val canonicalSong = themes.firstOrNull()?.songTitle
+                ?.takeIf { it.isNotBlank() }
+                ?.let { song.copy(title = it) }
+                ?: song
+            if (themes.isNotEmpty()) addToLibrary(canonicalSong, themes)
+            state = UiState.Result(canonicalSong, themes)
         } catch (e: Exception) {
             state = UiState.ThemesUnavailable(song, e.message ?: "No se pudo consultar AnimeThemes.")
         }
