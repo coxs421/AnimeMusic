@@ -675,11 +675,20 @@ private fun SettingsScreen(vm: MainViewModel, onToken: () -> Unit, onTmdbKey: ()
             border = BorderStroke(1.dp, Cyan.copy(alpha = 0.35f))
         ) {
             Column(Modifier.padding(16.dp)) {
-                Text("TMDB", color = Color(0xFF90CEA1), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                AsyncImage(
+                    model = "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Tmdb.new.logo.svg/960px-Tmdb.new.logo.svg.png",
+                    contentDescription = "TMDB logo",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.width(104.dp).height(76.dp)
+                )
                 Text(
                     "This product uses the TMDB API but is not endorsed or certified by TMDB. " +
                         "Los datos de disponibilidad de streaming son proporcionados por JustWatch.",
                     color = Muted, fontSize = 11.sp
+                )
+                Text(
+                    "Logo TMDB: Wikimedia Commons, CC BY-SA 4.0.",
+                    color = Muted, fontSize = 9.sp
                 )
             }
         }
