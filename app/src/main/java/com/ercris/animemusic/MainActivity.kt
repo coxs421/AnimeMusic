@@ -111,6 +111,7 @@ private fun App(vm: MainViewModel) {
     val ctx = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var showToken by remember { mutableStateOf(false) }
+    var showTmdbKey by remember { mutableStateOf(false) }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.listen()
@@ -134,12 +135,17 @@ private fun App(vm: MainViewModel) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when {
                         result != null -> ResultScreen(
+                            vm = vm,
                             r = result,
                             onBack = vm::reset,
                             onOpenLibrary = { vm.reset(); selectedTab = 1 }
                         )
                         selectedTab == 1 -> LibraryScreen(vm = vm, onBack = { selectedTab = 0 })
-                        selectedTab == 2 -> SettingsScreen(vm = vm, onToken = { showToken = true })
+                        selectedTab == 2 -> SettingsScreen(
+                            vm = vm,
+                            onToken = { showToken = true },
+                            onTmdbKey = { showTmdbKey = true }
+                        )
                         else -> HomeScreen(vm = vm, onMic = onMic)
                     }
                 }
@@ -153,6 +159,13 @@ private fun App(vm: MainViewModel) {
                 current = vm.token,
                 onSave = { vm.saveToken(it); showToken = false },
                 onDismiss = { showToken = false }
+            )
+        }
+        if (showTmdbKey) {
+            TmdbKeyDialog(
+                current = vm.tmdbApiKey,
+                onSave = { vm.saveTmdbApiKey(it); showTmdbKey = false },
+                onDismiss = { showTmdbKey = false }
             )
         }
     }
@@ -438,7 +451,7 @@ private fun ThemesUnavailableCard(s: UiState.ThemesUnavailable, onRetry: () -> U
 // ───────────────────────── Resultado ─────────────────────────
 
 @Composable
-private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: () -> Unit) {
+private fun ResultScreen(vm: MainViewModel, r: UiState.Result, onBack: () -> Unit, onOpenLibrary: () -> Unit) {
     val main = r.themes.firstOrNull()
     val others = r.themes.drop(1)
 
@@ -509,7 +522,7 @@ private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: (
             }
         }
 
-        StreamingLinks(songTitle = r.song.title, artist = r.song.artist, animeTitle = main?.anime)
+        StreamingLinks(songTitle = r.song.title, artist = r.song.artist, animeTitle = main?.anime, vm = vm)
 
         Surface(
             Modifier.fillMaxWidth(),
@@ -608,9 +621,9 @@ private fun PrimaryButton(text: String, icon: ImageVector?, onClick: () -> Unit)
 }
 
 @Composable
-private fun SettingsScreen(vm: MainViewModel, onToken: () -> Unit) {
+private fun SettingsScreen(vm: MainViewModel, onToken: () -> Unit, onTmdbKey: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("Ajustes", fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic)
@@ -636,9 +649,60 @@ private fun SettingsScreen(vm: MainViewModel, onToken: () -> Unit) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("TOKEN DE AUDD", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text(if (vm.token.isBlank()) "No configurado" else "Configurado", color = Muted, fontSize = 13.sp)
+                    Text(if (vm.token.isBlank()) "Configurado" else "Configurado", color = Muted, fontSize = 13.sp)
                 }
                 Text("Editar", color = Cyan, fontWeight = FontWeight.Bold)
+            }
+        }
+        Surface(
+            Modifier.fillMaxWidth().clickable(onClick = onTmdbKey),
+            color = Panel.copy(alpha = 0.92f),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Cyan.copy(alpha = 0.55f))
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("CLAVE API DE TMDB", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(if (vm.tmdbApiKey.isBlank()) "No configurada" else "Configurada", color = Muted, fontSize = 13.sp)
+                }
+                Text("Editar", color = Cyan, fontWeight = FontWeight.Bold)
+            }
+        }
+        Surface(
+            Modifier.fillMaxWidth(),
+            color = Panel.copy(alpha = 0.92f),
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Violet.copy(alpha = 0.55f))
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("PAÍS DEL CATÁLOGO", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                var expanded by remember { mutableStateOf(false) }
+                Box {
+                    OutlinedButton(
+                        onClick = { expanded = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        border = BorderStroke(1.dp, Violet.copy(alpha = 0.8f))
+                    ) {
+                        Text(vm.watchRegionLabel)
+                    }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        vm.watchRegions.forEach { region ->
+                            DropdownMenuItem(
+                                text = { Text(region.label) },
+                                onClick = {
+                                    vm.selectWatchRegion(region.code)
+                                    expanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+                Text(
+                    "La disponibilidad se consulta para este país. Chile está seleccionado inicialmente.",
+                    color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)
+                )
             }
         }
     }
@@ -704,7 +768,7 @@ private fun LibraryScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 )
                             }
                             if (expanded) {
-                                StreamingLinks(songTitle = e.songTitle, artist = e.artist, animeTitle = e.anime)
+                                StreamingLinks(songTitle = e.songTitle, artist = e.artist, animeTitle = e.anime, vm = vm)
                             }
                         }
                     }
@@ -744,7 +808,7 @@ private fun SongRow(
 }
 
 @Composable
-private fun StreamingLinks(songTitle: String, artist: String, animeTitle: String? = null) {
+private fun StreamingLinks(songTitle: String, artist: String, animeTitle: String? = null, vm: MainViewModel) {
     val context = LocalContext.current
     // La búsqueda inteligente genera alternativas internamente; se usa primero la consulta más precisa.
     val query = remember(songTitle, artist, animeTitle) {
@@ -777,6 +841,76 @@ private fun StreamingLinks(songTitle: String, artist: String, animeTitle: String
             }
             StreamingButton(name = "Tidal", modifier = Modifier.weight(1f)) {
                 openStreamingSearch(context, "Tidal", query)
+            }
+        }
+        if (!animeTitle.isNullOrBlank()) {
+            Spacer(Modifier.height(10.dp))
+            AnimeAvailabilityPanel(animeTitle, vm)
+        }
+    }
+}
+
+@Composable
+private fun AnimeAvailabilityPanel(animeTitle: String, vm: MainViewModel) {
+    LaunchedEffect(animeTitle, vm.tmdbApiKey, vm.watchRegion) {
+        vm.loadAnimeAvailability(animeTitle)
+    }
+    val state = vm.animeAvailabilityState(animeTitle)
+    val context = LocalContext.current
+
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            "ANIME DISPONIBLE EN " + vm.watchRegionLabel.uppercase(),
+            color = Cyan, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp
+        )
+        Spacer(Modifier.height(4.dp))
+        when (state) {
+            null, AnimeAvailabilityState.Loading -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(15.dp),
+                        color = Cyan,
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Consultando plataformas…", color = Muted, fontSize = 11.sp)
+                }
+            }
+            is AnimeAvailabilityState.Available -> {
+                Text(
+                    state.providers.joinToString("  ·  "),
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Datos de disponibilidad: JustWatch, mediante TMDB",
+                    color = Muted,
+                    fontSize = 9.sp,
+                    modifier = Modifier
+                        .padding(top = 3.dp)
+                        .then(
+                            if (state.sourceUrl.isNullOrBlank()) Modifier
+                            else Modifier.clickable {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(state.sourceUrl)))
+                            }
+                        )
+                )
+            }
+            AnimeAvailabilityState.NotAvailable -> {
+                Text("Sin plataformas confirmadas para este país.", color = Muted, fontSize = 11.sp)
+            }
+            AnimeAvailabilityState.NeedsApiKey -> {
+                Text("Configura la clave API de TMDB en Ajustes.", color = Muted, fontSize = 11.sp)
+            }
+            is AnimeAvailabilityState.Failed -> {
+                Text("No se pudo verificar la disponibilidad.", color = Muted, fontSize = 11.sp)
+                TextButton(
+                    onClick = { vm.retryAnimeAvailability(animeTitle) },
+                    contentPadding = PaddingValues(0.dp)
+                ) {
+                    Text("Reintentar", color = Cyan, fontSize = 11.sp)
+                }
             }
         }
     }
