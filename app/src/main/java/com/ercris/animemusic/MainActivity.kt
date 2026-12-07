@@ -43,7 +43,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -939,11 +938,15 @@ private fun SongRow(
         }
         if (onFavorite != null) {
             IconButton(onClick = onFavorite) {
-                Icon(
-                    if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = if (isFavorite) "Quitar de favoritos" else "Añadir a favoritos",
-                    tint = if (isFavorite) Color(0xFFFFD76A) else Muted
-                )
+                if (isFavorite) {
+                    Icon(
+                        Icons.Filled.Star,
+                        contentDescription = "Quitar de favoritos",
+                        tint = Color(0xFFFFD76A)
+                    )
+                } else {
+                    Text("☆", contentDescription = null, color = Muted, fontSize = 25.sp)
+                }
             }
         }
         if (onDelete != null) {
