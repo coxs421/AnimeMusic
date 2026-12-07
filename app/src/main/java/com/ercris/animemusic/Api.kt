@@ -171,7 +171,7 @@ object Api {
                 }
                 SongTitleMatcher.artistMatches(song.artist, artists)
             }
-            val chosen = withArtist.ifEmpty { bestCandidates }
+            val chosen = withArtist
 
             return chosen.flatMap { (item, _, matchedTitle) ->
                 val themes = item.optJSONArray("animethemes") ?: return@flatMap emptyList()
@@ -235,7 +235,7 @@ object Api {
                 }
                 SongTitleMatcher.artistMatches(song.artist, artists)
             }
-            val chosen = withArtist.ifEmpty { bestCandidates }
+            val chosen = withArtist
 
             return chosen.flatMap { (s, _, matchedTitle) ->
                 val themes = s.optJSONArray("animethemes")
