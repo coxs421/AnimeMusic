@@ -54,7 +54,7 @@ internal object SongTitleMatcher {
         val candidateBase = normalize(baseTitle(candidateTitle))
         if (requestedBase.isNotBlank() && requestedBase == candidateBase) return 2
 
-        if (!artistsMatch(requestedArtist, candidateArtists)) return null
+        if (!artistMatches(requestedArtist, candidateArtists)) return null
         val requestedTokens = tokens(baseTitle(requestedTitle))
         val candidateTokens = tokens(baseTitle(candidateTitle))
         // No aplicar similitud aproximada a títulos de una sola palabra:
@@ -66,7 +66,7 @@ internal object SongTitleMatcher {
         return if (similarity >= 0.80) 1 else null
     }
 
-    private fun artistsMatch(requested: String, candidates: List<String>): Boolean {
+    fun artistMatches(requested: String, candidates: List<String>): Boolean {
         val wanted = normalize(requested)
         if (wanted.isBlank()) return false
         return candidates.any { candidate ->
