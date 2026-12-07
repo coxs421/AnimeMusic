@@ -188,15 +188,14 @@ private fun BottomNavigationBar(selectedTab: Int, onSelect: (Int) -> Unit) {
 private fun HomeScreen(vm: MainViewModel, onMic: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Image(
-            painter = painterResource(R.drawable.mascot),
+            painter = painterResource(R.drawable.home_background),
             contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().alpha(0.28f)
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().alpha(0.62f)
         )
         Column(
             Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Anime Music", style = TextStyle(
@@ -205,6 +204,7 @@ private fun HomeScreen(vm: MainViewModel, onMic: () -> Unit) {
                 ))
                 Text("¿Qué canción de anime es?", color = Color(0xFFD8DEFF), fontStyle = FontStyle.Italic, fontSize = 13.sp)
             }
+            Spacer(Modifier.weight(0.58f))
             when (val state = vm.state) {
                 is UiState.Idle, is UiState.Listening, is UiState.Searching -> HeroButton(state = state, onClick = onMic)
                 is UiState.ThemesUnavailable -> ThemesUnavailableCard(state, onRetry = vm::retryThemes, onBack = vm::reset)
@@ -212,14 +212,15 @@ private fun HomeScreen(vm: MainViewModel, onMic: () -> Unit) {
                 is UiState.Failure -> MessageCard("No se pudo completar", state.msg, vm::reset)
                 is UiState.Result -> Unit
             }
+            Spacer(Modifier.weight(0.42f))
             if (vm.state is UiState.Idle) {
                 FeaturePanel()
             }
-            EqualizerBars(Modifier.fillMaxWidth().height(28.dp))
+            Spacer(Modifier.height(5.dp))
+            EqualizerBars(Modifier.fillMaxWidth().height(20.dp))
         }
     }
 }
-
 @Composable
 private fun NeonIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
@@ -249,17 +250,17 @@ private fun HeroButton(state: UiState, onClick: () -> Unit) {
     val busy = state !is UiState.Idle
 
     Box(
-        Modifier.fillMaxWidth().height(260.dp)
+        Modifier.fillMaxWidth().height(190.dp)
             .drawBehind {
                 // Ondas laterales: estáticas en reposo, animadas al escuchar
                 val cx = size.width / 2
                 val cy = size.height / 2
-                val radius = 100.dp.toPx()
+                val radius = 76.dp.toPx()
                 for (side in listOf(-1, 1)) {
                     for (i in 0 until 7) {
                         val base = listOf(0.35f, 0.6f, 0.9f, 0.7f, 0.5f, 0.4f, 0.25f)[i]
                         val k = if (busy) 0.5f + 0.5f * abs(sin(wave + i * 0.9f)) else 1f
-                        val bh = 70.dp.toPx() * base * k
+                        val bh = 54.dp.toPx() * base * k
                         val x = cx + side * (radius + 14.dp.toPx() + i * 9.dp.toPx())
                         drawRoundRect(
                             color = Cyan.copy(alpha = 0.85f - i * 0.09f),
@@ -274,13 +275,13 @@ private fun HeroButton(state: UiState, onClick: () -> Unit) {
     ) {
         // Halo
         Box(
-            Modifier.size(236.dp).scale(if (busy) pulse else 1f).background(
+            Modifier.size(176.dp).scale(if (busy) pulse else 1f).background(
                 Brush.radialGradient(listOf(Violet.copy(alpha = 0.40f), Cyan.copy(alpha = 0.10f), Color.Transparent)),
                 CircleShape
             )
         )
         Box(
-            Modifier.size(200.dp).scale(if (busy) pulse else 1f)
+            Modifier.size(148.dp).scale(if (busy) pulse else 1f)
                 .clip(CircleShape)
                 .background(Brush.linearGradient(listOf(Color(0xFF1E5BFF), Color(0xFF14238F))))
                 .border(3.dp, NeonBrush, CircleShape)
@@ -298,14 +299,14 @@ private fun HeroButton(state: UiState, onClick: () -> Unit) {
                     Text(state.msg, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
                 else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    MicIcon(Modifier.size(78.dp))
+                    MicIcon(Modifier.size(58.dp))
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "Comenzar a\nidentificar",
                         textAlign = TextAlign.Center,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        lineHeight = 22.sp
+                        fontSize = 15.sp,
+                        lineHeight = 18.sp
                     )
                 }
             }
@@ -350,19 +351,19 @@ private fun FeaturePanel() {
         shape = RoundedCornerShape(22.dp),
         border = BorderStroke(1.2.dp, Cyan.copy(alpha = 0.55f))
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "Descubre el nombre de la canción,\nsu artista y el anime donde aparece",
                 textAlign = TextAlign.Center,
                 fontStyle = FontStyle.Italic,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
                 color = Color(0xFFE3E8FF)
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(7.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
-                FeatureItem("Canción") { Text("♪", color = Color(0xFFB98CFF), fontSize = 34.sp, fontWeight = FontWeight.Bold) }
-                FeatureItem("Artista") { Icon(Icons.Filled.Person, null, tint = Color(0xFFFFC857), modifier = Modifier.size(34.dp)) }
+                FeatureItem("Canción") { Text("♪", color = Color(0xFFB98CFF), fontSize = 27.sp, fontWeight = FontWeight.Bold) }
+                FeatureItem("Artista") { Icon(Icons.Filled.Person, null, tint = Color(0xFFFFC857), modifier = Modifier.size(27.dp)) }
                 FeatureItem("Anime") { TvIcon(Modifier.size(34.dp)) }
                 FeatureItem("Opening /\nEnding") { Icon(Icons.Filled.PlayArrow, null, tint = Pink, modifier = Modifier.size(34.dp)) }
             }
@@ -372,10 +373,10 @@ private fun FeaturePanel() {
 
 @Composable
 private fun FeatureItem(label: String, icon: @Composable () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(70.dp)) {
-        Box(Modifier.height(38.dp), contentAlignment = Alignment.Center) { icon() }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)) {
+        Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) { icon() }
         Spacer(Modifier.height(4.dp))
-        Text(label, fontSize = 12.sp, textAlign = TextAlign.Center, lineHeight = 14.sp)
+        Text(label, fontSize = 11.sp, textAlign = TextAlign.Center, lineHeight = 13.sp)
     }
 }
 
