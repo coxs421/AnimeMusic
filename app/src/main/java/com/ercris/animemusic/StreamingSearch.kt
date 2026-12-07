@@ -47,7 +47,8 @@ object StreamingSearch {
             }
         }
 
-        // El orden es intencional: primero precisión literal; después, variantes de respaldo.\n        // 1. Consulta literal: nunca se descarta la escritura original.
+        // El orden es intencional: primero precisión literal; después, variantes de respaldo.
+        // 1. Consulta literal: nunca se descarta la escritura original.
         add("Título original + artista", title)
 
         // 2. El anime sirve como término adicional para reducir homónimos.
