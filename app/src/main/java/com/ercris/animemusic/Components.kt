@@ -52,18 +52,6 @@ internal fun SkyBackground(
             .drawBehind {
                 val w = size.width
                 val h = size.height
-                val moon = Offset(w * 0.84f, h * 0.13f)
-
-                // Luna: brillo suave y disco apagado para que no compita con los textos
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(Color(0x33B9C8FF), Color.Transparent),
-                        center = moon, radius = w * 0.55f
-                    ),
-                    radius = w * 0.55f, center = moon
-                )
-                drawCircle(Color(0xFFC9D6FF).copy(alpha = 0.22f), radius = w * 0.12f, center = moon)
-                drawCircle(Color(0xFF9FB0E8).copy(alpha = 0.12f), radius = w * 0.025f, center = moon + Offset(-w * 0.03f, w * 0.02f))
 
                 // Torii muy tenue, solo en la pantalla de inicio y en el borde derecho
                 if (showTorii) {
