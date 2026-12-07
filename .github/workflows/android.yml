@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, ui/adaptive-bottom-navigation ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
