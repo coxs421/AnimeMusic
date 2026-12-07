@@ -136,12 +136,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Guarda una entrada por cada animé/opening/ending encontrado. Evita duplicados. */
     private suspend fun addToLibrary(song: Song, themes: List<ThemeMatch>) {
         val now = System.currentTimeMillis()
-        val fresh = themes.map {
-            LibraryEntry(song.title, song.artist, it.anime, it.type, it.sequence, it.thumbnail, now)
+        val fresh = themes.map { theme ->
+            val entry = LibraryEntry(song.title, song.artist, theme.anime, theme.type, theme.sequence, theme.thumbnail, now)
+            val previous = library.firstOrNull { it.key == entry.key }
+            if (previous != null) entry.copy(isFavorite = previous.isFavorite) else entry
         }
         val merged = (fresh + library).distinctBy { it.key }
         library = merged
         withContext(Dispatchers.IO) { store.save(merged) }
+    }
+
+    fun toggleFavorite(entry: LibraryEntry) {
+        val updated = library.map { current ->
+            if (current.key == entry.key) current.copy(isFavorite = !current.isFavorite) else current
+        }
+        library = updated
+        viewModelScope.launch(Dispatchers.IO) { store.save(updated) }
     }
 
     fun removeFromLibrary(entry: LibraryEntry) {
