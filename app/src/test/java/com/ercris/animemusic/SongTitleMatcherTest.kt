@@ -29,14 +29,14 @@ class SongTitleMatcherTest {
         assertEquals(
             1,
             SongTitleMatcher.matchScore(
-                "The Beautiful World", "Utada Hikaru",
-                "Beautiful World", listOf("Utada Hikaru")
+                "The Very Beautiful Anime World", "Utada Hikaru",
+                "Very Beautiful Anime World", listOf("Utada Hikaru")
             )
         )
         assertNull(
             SongTitleMatcher.matchScore(
-                "The Beautiful World", "Utada Hikaru",
-                "Beautiful World", listOf("Different Artist")
+                "The Very Beautiful Anime World", "Utada Hikaru",
+                "Very Beautiful Anime World", listOf("Different Artist")
             )
         )
         assertNull(
