@@ -433,9 +433,10 @@ private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: (
     val others = r.themes.drop(1)
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             NeonIconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = Color.White)
             }
@@ -445,20 +446,20 @@ private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: (
                 textAlign = TextAlign.Center,
                 fontStyle = FontStyle.Italic,
                 fontWeight = FontWeight.Bold,
-                fontSize = 20.sp
+                fontSize = 19.sp,
+                maxLines = 2,
+                lineHeight = 21.sp
             )
             NeonIconButton(onClick = onOpenLibrary) {
                 Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Biblioteca", tint = Color.White)
             }
         }
-        Spacer(Modifier.height(16.dp))
 
-        Row(Modifier.fillMaxWidth()) {
-            // Portada: carátula real del animé (o la mascota si no hay)
+        Row(Modifier.fillMaxWidth().heightIn(min = 142.dp, max = 178.dp)) {
             Box(
-                Modifier.weight(0.46f).aspectRatio(0.78f)
-                    .clip(RoundedCornerShape(20.dp))
-                    .border(2.dp, NeonBrush, RoundedCornerShape(20.dp))
+                Modifier.weight(0.42f).fillMaxHeight()
+                    .clip(RoundedCornerShape(18.dp))
+                    .border(2.dp, NeonBrush, RoundedCornerShape(18.dp))
                     .background(Panel)
             ) {
                 if (main?.thumbnail != null) {
@@ -477,71 +478,64 @@ private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: (
                     )
                 }
             }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(0.54f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                InfoField("CANCIÓN", r.song.title) { Text("♪", color = Color(0xFFB98CFF), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-                InfoField("ARTISTA", r.song.artist) { Icon(Icons.Filled.Person, null, tint = Color(0xFF7FD0FF), modifier = Modifier.size(24.dp)) }
+            Spacer(Modifier.width(12.dp))
+            Column(
+                Modifier.weight(0.58f).fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                InfoField("CANCIÓN", r.song.title) {
+                    Text("♪", color = Color(0xFFB98CFF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+                InfoField("ARTISTA", r.song.artist) {
+                    Icon(Icons.Filled.Person, null, tint = Color(0xFF7FD0FF), modifier = Modifier.size(22.dp))
+                }
                 if (main != null) {
-                    InfoField("ANIME", main.anime) { TvIcon(Modifier.size(24.dp)) }
-                    Column(Modifier.padding(start = 34.dp)) {
-                        Text("TIPO", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
-                        Spacer(Modifier.height(3.dp))
+                    InfoField("ANIME", main.anime) { TvIcon(Modifier.size(22.dp)) }
+                    Column(Modifier.padding(start = 32.dp)) {
+                        Text("TIPO", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
                         TypePill(main.type, main.sequence)
                     }
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
 
-        // Estado: solo se muestra lo que realmente se sabe (no hay porcentaje de coincidencia en las APIs)
+        StreamingLinks(songTitle = r.song.title, artist = r.song.artist, animeTitle = main?.anime)
+
         Surface(
             Modifier.fillMaxWidth(),
             color = Panel.copy(alpha = 0.92f),
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.5.dp, Cyan.copy(alpha = 0.6f))
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.3.dp, Cyan.copy(alpha = 0.6f))
         ) {
-            Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CheckCircle, null, tint = Mint, modifier = Modifier.size(46.dp))
-                Spacer(Modifier.width(14.dp))
+            Row(
+                Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.CheckCircle, null, tint = Mint, modifier = Modifier.size(34.dp))
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("¡Canción identificada!", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text("¡Canción identificada!", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(
-                        if (main != null) "Guardada en tu biblioteca" else "No figura como opening o ending en AnimeThemes, por eso no se guardó",
-                        color = Muted, fontSize = 13.sp
+                        if (main != null) "Guardada en tu biblioteca"
+                        else "No figura como opening o ending en AnimeThemes",
+                        color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        EqualizerBars(Modifier.fillMaxWidth().height(46.dp))
-        Spacer(Modifier.height(10.dp))
 
         if (others.isNotEmpty()) {
-            Surface(
-                Modifier.fillMaxWidth(),
-                color = Panel.copy(alpha = 0.88f),
-                shape = RoundedCornerShape(22.dp),
-                border = BorderStroke(1.2.dp, Violet.copy(alpha = 0.6f))
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        "Otras apariciones",
-                        fontWeight = FontWeight.Bold, fontSize = 18.sp,
-                        modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
-                    )
-                    others.forEach { t ->
-                        SongRow(
-                            thumbnail = t.thumbnail, title = t.anime, line2 = r.song.artist,
-                            type = t.type, sequence = t.sequence, onDelete = null
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(14.dp))
+            Text(
+                "También aparece en: " + others.joinToString(" · ") { it.anime },
+                color = Muted,
+                fontSize = 11.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
 
+        Spacer(Modifier.weight(1f, fill = true))
         PrimaryButton("Nueva identificación", icon = Icons.Filled.Refresh, onClick = onBack)
-        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -713,6 +707,97 @@ private fun SongRow(
                 Icon(Icons.Filled.Delete, contentDescription = "Eliminar", tint = Color(0xFFFF8298))
             }
         }
+    }
+}
+
+@Composable
+private fun StreamingLinks(songTitle: String, artist: String, animeTitle: String? = null) {
+    val context = LocalContext.current
+    // Las variantes se calculan internamente y se utiliza automáticamente la consulta prioritaria.
+    val query = remember(songTitle, artist, animeTitle) {
+        StreamingSearch.buildVariants(songTitle, artist, animeTitle).firstOrNull()?.query
+            ?: "$songTitle $artist"
+    }
+
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(PanelLight.copy(alpha = 0.75f))
+            .border(1.dp, Cyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Text(
+            "BUSCAR CANCIÓN EN",
+            color = Cyan,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            letterSpacing = 1.sp
+        )
+        Text(
+            query,
+            color = Muted,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(5.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StreamingButton(name = "YouTube", modifier = Modifier.weight(1f)) {
+                openStreamingSearch(context, "YouTube", query)
+            }
+            StreamingButton(name = "Spotify", modifier = Modifier.weight(1f)) {
+                openStreamingSearch(context, "Spotify", query)
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StreamingButton(name = "Apple Music", modifier = Modifier.weight(1f)) {
+                openStreamingSearch(context, "Apple Music", query)
+            }
+            StreamingButton(name = "Tidal", modifier = Modifier.weight(1f)) {
+                openStreamingSearch(context, "Tidal", query)
+            }
+        }
+    }
+}
+
+private fun openStreamingSearch(context: android.content.Context, platform: String, rawQuery: String) {
+    val query = android.net.Uri.encode(rawQuery)
+    val url = when (platform) {
+        "YouTube" -> "https://www.youtube.com/results?search_query=$query"
+        "Apple Music" -> "https://music.apple.com/search?term=$query"
+        "Tidal" -> "https://listen.tidal.com/search?q=$query"
+        else -> null
+    }
+
+    if (platform == "Spotify") {
+        val spotifyUri = android.net.Uri.parse("spotify:search:$query")
+        try {
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, spotifyUri))
+        } catch (_: android.content.ActivityNotFoundException) {
+            context.startActivity(
+                android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://open.spotify.com/search/$query")
+                )
+            )
+        }
+    } else if (url != null) {
+        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+    }
+}
+
+@Composable
+private fun StreamingButton(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(36.dp),
+        shape = RoundedCornerShape(11.dp),
+        border = BorderStroke(1.dp, Violet.copy(alpha = 0.8f)),
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+    ) {
+        Text(name, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
