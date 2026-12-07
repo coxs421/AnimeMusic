@@ -649,7 +649,7 @@ private fun SettingsScreen(vm: MainViewModel, onToken: () -> Unit, onTmdbKey: ()
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("TOKEN DE AUDD", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    Text(if (vm.token.isBlank()) "Configurado" else "Configurado", color = Muted, fontSize = 13.sp)
+                    Text(if (vm.token.isBlank()) "No configurado" else "Configurado", color = Muted, fontSize = 13.sp)
                 }
                 Text("Editar", color = Cyan, fontWeight = FontWeight.Bold)
             }
@@ -970,6 +970,44 @@ private fun Thumb(url: String?) {
 }
 
 // ───────────────────────── Token ─────────────────────────
+
+@Composable
+private fun TmdbKeyDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var draft by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = PanelLight,
+        title = { Text("Clave API de TMDB") },
+        text = {
+            Column {
+                Text(
+                    "La disponibilidad regional se consulta mediante TMDB, con datos de JustWatch. " +
+                        "Obtén una clave API v3 desde tu cuenta de themoviedb.org. " +
+                        "La clave se guarda únicamente en este teléfono.",
+                    color = Muted, fontSize = 13.sp
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text("Clave API v3") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions.Default,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(draft) }, enabled = draft.isNotBlank()) {
+                Text("Guardar", color = Cyan)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar", color = Muted) }
+        }
+    )
+}
 
 @Composable
 private fun TokenDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
