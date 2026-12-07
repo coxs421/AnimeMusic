@@ -1,6 +1,6 @@
 # Anime Music
 
-App Android para identificar canciones de anime: graba con el micrófono (5, 10, 15 o 20 s a elegir), reconoce la canción y muestra en qué animé y en qué opening/ending se usó.
+App Android para identificar canciones de anime: graba con el micrófono (6 y 12s a elegir), reconoce la canción y muestra en qué animé y en qué opening/ending se usó.
 
 ## Qué hace
 
