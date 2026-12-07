@@ -16,7 +16,8 @@ data class ThemeMatch(
     val type: String,
     val sequence: Int?,
     val slug: String,
-    val thumbnail: String?
+    val thumbnail: String?,
+    val songTitle: String? = null
 )
 
 data class Song(val title: String, val artist: String, val album: String?)
@@ -47,8 +48,6 @@ object Api {
             return Song(r.optString("title"), r.optString("artist"), r.optString("album").ifBlank { null })
         }
     }
-
-    private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 
     /** Reintenta ante errores temporales HTTP o fallos de red. */
     private fun executeWithRetry(req: Request, attempts: Int = 2): okhttp3.Response {
@@ -96,6 +95,15 @@ object Api {
      * Song.title es un objeto SongTitle (romaji/native), no un String.
      */
     private fun findViaGraphql(song: Song): List<ThemeMatch> {
+        val queries = listOf(song.title, SongTitleMatcher.baseTitle(song.title)).distinct()
+        for (queryTitle in queries) {
+            val matches = findViaGraphqlQuery(song, queryTitle)
+            if (matches.isNotEmpty()) return matches
+        }
+        return emptyList()
+    }
+
+    private fun findViaGraphqlQuery(song: Song, queryTitle: String): List<ThemeMatch> {
         val query = """
             query SearchSongThemes(${'$'}search: String!) {
               search(search: ${'$'}search, first: 20) {
@@ -119,7 +127,7 @@ object Api {
         """.trimIndent()
         val payload = JSONObject().apply {
             put("query", query)
-            put("variables", JSONObject().put("search", song.title))
+            put("variables", JSONObject().put("search", queryTitle))
         }.toString()
         val req = Request.Builder().url("https://graphql.animethemes.moe/")
             .header("Accept", "application/json")
@@ -138,32 +146,34 @@ object Api {
 
             val songs = json.optJSONObject("data")?.optJSONObject("search")?.optJSONArray("songs")
                 ?: return emptyList()
-            val wantedTitle = norm(song.title)
-            val wantedArtist = norm(song.artist)
-
-            val matchingSongs = (0 until songs.length()).map { songs.getJSONObject(it) }
-                .filter { item ->
-                    val title = item.optJSONObject("title")
-                    val romaji = title?.optString("romaji").orEmpty()
-                    val native = title?.optString("native").orEmpty()
-                    norm(romaji) == wantedTitle || norm(native) == wantedTitle
+            val scoredSongs = (0 until songs.length()).mapNotNull { index ->
+                val item = songs.optJSONObject(index) ?: return@mapNotNull null
+                val title = item.optJSONObject("title")
+                val romaji = title?.optString("romaji").orEmpty()
+                val native = title?.optString("native").orEmpty()
+                val performances = item.optJSONArray("performances")
+                val artists = (0 until (performances?.length() ?: 0)).mapNotNull { p ->
+                    performances?.optJSONObject(p)?.optJSONObject("artist")
+                        ?.optJSONObject("name")?.optString("main")?.takeIf { it.isNotBlank() }
                 }
-
-            val withArtist = matchingSongs.filter { item ->
-                val performances = item.optJSONArray("performances") ?: return@filter false
-                (0 until performances.length()).any { index ->
-                    val artist = performances.optJSONObject(index)
-                        ?.optJSONObject("artist")?.optJSONObject("name")
-                        ?.optString("main").orEmpty()
-                    val candidate = norm(artist)
-                    candidate.isNotEmpty() && wantedArtist.isNotEmpty() &&
-                        (candidate == wantedArtist ||
-                            candidate.contains(wantedArtist) || wantedArtist.contains(candidate))
-                }
+                val romajiScore = SongTitleMatcher.matchScore(song.title, song.artist, romaji, artists)
+                val nativeScore = SongTitleMatcher.matchScore(song.title, song.artist, native, artists)
+                val score = maxOf(romajiScore ?: 0, nativeScore ?: 0)
+                if (score == 0) null else Triple(item, score, if ((romajiScore ?: 0) >= (nativeScore ?: 0)) romaji else native)
             }
-            val chosen = withArtist.ifEmpty { matchingSongs }
+            val bestScore = scoredSongs.maxOfOrNull { it.second } ?: return emptyList()
+            val bestCandidates = scoredSongs.filter { it.second == bestScore }
+            val withArtist = bestCandidates.filter { candidate ->
+                val performances = candidate.first.optJSONArray("performances")
+                val artists = (0 until (performances?.length() ?: 0)).mapNotNull { p ->
+                    performances?.optJSONObject(p)?.optJSONObject("artist")
+                        ?.optJSONObject("name")?.optString("main")?.takeIf { it.isNotBlank() }
+                }
+                SongTitleMatcher.artistMatches(song.artist, artists)
+            }
+            val chosen = withArtist.ifEmpty { bestCandidates }
 
-            return chosen.flatMap { item ->
+            return chosen.flatMap { (item, _, matchedTitle) ->
                 val themes = item.optJSONArray("animethemes") ?: return@flatMap emptyList()
                 (0 until themes.length()).mapNotNull { index ->
                     val theme = themes.optJSONObject(index) ?: return@mapNotNull null
@@ -175,7 +185,8 @@ object Api {
                         type = theme.optString("type"),
                         sequence = if (theme.isNull("sequence")) null else theme.optInt("sequence"),
                         slug = theme.optString("slug"),
-                        thumbnail = pickThumbnail(anime)
+                        thumbnail = pickThumbnail(anime),
+                        songTitle = matchedTitle.ifBlank { song.title }
                     )
                 }
             }.distinct()
@@ -183,8 +194,17 @@ object Api {
     }
 
     private fun findViaRest(song: Song): List<ThemeMatch> {
+        val queries = listOf(song.title, SongTitleMatcher.baseTitle(song.title)).distinct()
+        for (queryTitle in queries) {
+            val matches = findViaRestQuery(song, queryTitle)
+            if (matches.isNotEmpty()) return matches
+        }
+        return emptyList()
+    }
+
+    private fun findViaRestQuery(song: Song, queryTitle: String): List<ThemeMatch> {
         val url = "https://api.animethemes.moe/song".toHttpUrl().newBuilder()
-            .addQueryParameter("q", song.title)
+            .addQueryParameter("q", queryTitle)
             .addQueryParameter("include", "animethemes.anime.images,artists")
             .addQueryParameter("page[size]", "15")
             .build()
@@ -196,22 +216,28 @@ object Api {
             if (!res.isSuccessful) error("HTTP ${res.code} ${snippet(res)}")
             val songs = JSONObject(res.body?.string() ?: return emptyList()).optJSONArray("songs")
                 ?: return emptyList()
-            val wantedTitle = norm(song.title)
-            val wantedArtist = norm(song.artist)
-
-            val sameTitle = (0 until songs.length()).map { songs.getJSONObject(it) }
-                .filter { norm(it.optString("title")) == wantedTitle }
-
-            val withArtist = sameTitle.filter { s ->
-                val arts = s.optJSONArray("artists")
-                wantedArtist.isNotEmpty() && (0 until (arts?.length() ?: 0)).any {
-                    val a = norm(arts!!.getJSONObject(it).optString("name"))
-                    a.isNotEmpty() && (wantedArtist == a || wantedArtist.contains(a) || a.contains(wantedArtist))
+            val scoredSongs = (0 until songs.length()).mapNotNull { index ->
+                val item = songs.optJSONObject(index) ?: return@mapNotNull null
+                val title = item.optString("title")
+                val artistsJson = item.optJSONArray("artists")
+                val artists = (0 until (artistsJson?.length() ?: 0)).mapNotNull { i ->
+                    artistsJson?.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }
                 }
+                val score = SongTitleMatcher.matchScore(song.title, song.artist, title, artists) ?: 0
+                if (score == 0) null else Triple(item, score, title)
             }
-            val chosen = withArtist.ifEmpty { sameTitle }
+            val bestScore = scoredSongs.maxOfOrNull { it.second } ?: return emptyList()
+            val bestCandidates = scoredSongs.filter { it.second == bestScore }
+            val withArtist = bestCandidates.filter { candidate ->
+                val artistsJson = candidate.first.optJSONArray("artists")
+                val artists = (0 until (artistsJson?.length() ?: 0)).mapNotNull { i ->
+                    artistsJson?.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }
+                }
+                SongTitleMatcher.artistMatches(song.artist, artists)
+            }
+            val chosen = withArtist.ifEmpty { bestCandidates }
 
-            return chosen.flatMap { s ->
+            return chosen.flatMap { (s, _, matchedTitle) ->
                 val themes = s.optJSONArray("animethemes")
                 (0 until (themes?.length() ?: 0)).mapNotNull { i ->
                     val t = themes!!.getJSONObject(i)
@@ -221,7 +247,8 @@ object Api {
                         type = t.optString("type"),
                         sequence = if (t.isNull("sequence")) null else t.optInt("sequence"),
                         slug = t.optString("slug"),
-                        thumbnail = pickThumbnail(animeObj)
+                        thumbnail = pickThumbnail(animeObj),
+                        songTitle = matchedTitle.ifBlank { song.title }
                     )
                 }
             }.distinct()
