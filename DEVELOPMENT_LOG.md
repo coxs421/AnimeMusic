@@ -24,3 +24,6 @@
 - **Pruebas añadidas:** título AudD `HIGHSCHOOL OF THE DEAD[2021]` + artista AudD debe coincidir con título AnimeThemes `HIGHSCHOOL OF THE DEAD` + crédito `Kishida Kyoudan & The Akeboshi Rockets`; artista distinto debe seguir siendo rechazado.
 - **Validación:** pruebas unitarias y CI pendientes; requiere prueba en dispositivo.
 - **Lección aprendida:** la normalización de metadatos debe contemplar variantes conocidas de romanización entre proveedores, sin convertir el artista en un criterio permisivo.
+- **Validación en dispositivo (confirmada por el usuario):** la búsqueda ya reconoce correctamente la canción y su asociación con el anime.
+- **Estado:** corrección funcional confirmada por el usuario; PR pendiente de CI final y aprobación para merge.
+- **Nota:** esta confirmación valida el caso reportado; no implica que todos los casos de búsqueda estén cubiertos.
