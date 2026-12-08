@@ -14,6 +14,54 @@ class SongTitleMatcherTest {
         assertEquals("Song", SongTitleMatcher.baseTitle("Song feat. Guest Artist"))
     }
 
+    @Test fun removesTrailingYearInSquareBracketsAndParentheses() {
+        assertEquals("HIGHSCHOOL OF THE DEAD", SongTitleMatcher.baseTitle("HIGHSCHOOL OF THE DEAD[2021]"))
+        assertEquals("HIGHSCHOOL OF THE DEAD", SongTitleMatcher.baseTitle("HIGHSCHOOL OF THE DEAD [2021]"))
+        assertEquals("HIGHSCHOOL OF THE DEAD", SongTitleMatcher.baseTitle("HIGHSCHOOL OF THE DEAD (2021)"))
+        assertEquals("HIGHSCHOOL OF THE DEAD", SongTitleMatcher.baseTitle("HIGHSCHOOL OF THE DEAD [Instrumental] [2021]"))
+        assertEquals("Song 2021", SongTitleMatcher.baseTitle("Song 2021"))
+        assertEquals("Song [12]", SongTitleMatcher.baseTitle("Song [12]"))
+    }
+
+    @Test fun bracketedYearAllowsExactAnimeThemesTitleMatchWithSameArtist() {
+        assertEquals(
+            2,
+            SongTitleMatcher.matchScore(
+                "HIGHSCHOOL OF THE DEAD[2021]",
+                "KISIDA KYODAN & THE AKEBOSI ROCKETS",
+                "HIGHSCHOOL OF THE DEAD",
+                listOf("Kishida Kyoudan & The Akeboshi Rockets")
+            )
+        )
+        assertNull(
+            SongTitleMatcher.matchScore(
+                "HIGHSCHOOL OF THE DEAD[2021]",
+                "KISIDA KYODAN & THE AKEBOSI ROCKETS",
+                "HIGHSCHOOL OF THE DEAD",
+                listOf("Different Artist")
+            )
+        )
+    }
+
+    @Test fun matchesHighschoolOfTheDeadAudDArtistSpellingToAnimeThemesCredit() {
+        assertTrue(SongTitleMatcher.artistMatches(
+            "KISIDA KYODAN & THE AKEBOSI ROCKETS",
+            listOf("Kishida Kyoudan & The Akeboshi Rockets")
+        ))
+        assertEquals(2, SongTitleMatcher.matchScore(
+            "HIGHSCHOOL OF THE DEAD[2021]",
+            "KISIDA KYODAN & THE AKEBOSI ROCKETS",
+            "HIGHSCHOOL OF THE DEAD",
+            listOf("Kishida Kyoudan & The Akeboshi Rockets")
+        ))
+        assertNull(SongTitleMatcher.matchScore(
+            "HIGHSCHOOL OF THE DEAD[2021]",
+            "KISIDA KYODAN & THE AKEBOSI ROCKETS",
+            "HIGHSCHOOL OF THE DEAD",
+            listOf("Kishida Kyoudan & Different Band")
+        ))
+    }
+
     @Test fun exactAndBaseMatchesRequireTheSameCreditedArtist() {
         assertEquals(3, SongTitleMatcher.matchScore("Again", "YUI", "Again", listOf("YUI")))
         assertEquals(2, SongTitleMatcher.matchScore(

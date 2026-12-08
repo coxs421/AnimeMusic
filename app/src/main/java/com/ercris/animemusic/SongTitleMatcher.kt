@@ -12,6 +12,11 @@ internal object SongTitleMatcher {
     private val versionTag = Regex(
         """(?i)\s*[\(\[\{（【]\s*(?:instrumental|inst\.?|tv\s*size|tv\s*ver(?:sion)?|short\s*ver(?:sion)?|full\s*ver(?:sion)?|off\s*vocal|karaoke|original\s*soundtrack|ost\s*version)\s*[\)\]\}）】]\s*$"""
     )
+    // AudD puede añadir el año entre corchetes al final del título: "HIGHSCHOOL OF THE DEAD[2021]".
+    // Se limita a años plausibles para no eliminar números que formen parte del nombre de una canción.
+    private val trailingYearTag = Regex(
+        """\s*[\(\[\{（【]\s*(?:19|20)\d{2}\s*[\)\]\}）】]\s*$"""
+    )
     private val trailingFeature = Regex("""(?i)\s+(?:feat\.?|ft\.?)\s+.+$""")
     private val unbracketedVersion = Regex(
         """(?i)(?:\s*[-–—]\s*|\s+)(?:instrumental|inst\.?|tv\s*size|tv\s*ver(?:sion)?|short\s*ver(?:sion)?|full\s*ver(?:sion)?|off\s*vocal|karaoke)\s*$"""
@@ -35,6 +40,7 @@ internal object SongTitleMatcher {
         do {
             previous = result
             result = versionTag.replace(result, "").trim()
+            result = trailingYearTag.replace(result, "").trim()
             result = unbracketedVersion.replace(result, "").trim()
             result = trailingFeature.replace(result, "").trim()
         } while (result != previous)
@@ -69,11 +75,21 @@ internal object SongTitleMatcher {
         return if (similarity >= 0.80) 1 else null
     }
 
+    // Variantes de romanización observadas en los créditos de este tema:
+    // AudD: KISIDA KYODAN & THE AKEBOSI ROCKETS
+    // AnimeThemes: Kishida Kyoudan & The Akeboshi Rockets
+    // Solo se canonicalizan estas grafías conocidas; no se relaja el umbral general.
+    private fun normalizeArtist(value: String): String =
+        normalize(value)
+            .replace("kisida", "kishida")
+            .replace("kyodan", "kyoudan")
+            .replace("akebosi", "akeboshi")
+
     fun artistMatches(requested: String, candidates: List<String>): Boolean {
-        val wanted = normalize(requested)
+        val wanted = normalizeArtist(requested)
         if (wanted.isBlank()) return false
         return candidates.any { candidate ->
-            val actual = normalize(candidate)
+            val actual = normalizeArtist(candidate)
             if (actual.isBlank()) false
             else if (actual == wanted) true
             else {

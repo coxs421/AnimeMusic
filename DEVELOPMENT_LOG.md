@@ -8,3 +8,22 @@
 - **Validación pendiente:** ejecutar pruebas unitarias y compilación Android CI en el PR.
 - **Estado:** implementado en rama; pendiente de CI y revisión del usuario.
 - **Lección aprendida:** nunca inferir la relación canción-anime únicamente a partir del título; exigir validación de los créditos del intérprete.
+
+## Iteración 58 — 0.58-beta
+- **Hallazgo:** AudD puede devolver títulos con un año añadido al final entre corchetes, por ejemplo `HIGHSCHOOL OF THE DEAD[2021]`. El comparador no retiraba esa etiqueta y no encontraba la entrada cuyo título canónico es `HIGHSCHOOL OF THE DEAD`.
+- **Severidad:** media — la canción se identifica, pero la asociación con su anime queda sin resolver y no se guarda en biblioteca.
+- **Corrección:** se incorpora eliminación conservadora de sufijos de año entre paréntesis/corchetes (1900–2099) al calcular el título base. No se eliminan números sin delimitadores ni sufijos numéricos que no sean años plausibles. Se mantiene la exigencia de coincidencia del artista.
+- **Pruebas:** variantes `[2021]`, ` [2021]`, `(2021)`, combinación con etiquetas de versión y protección de títulos con números que no son sufijos de año.
+- **Validación:** pendiente de CI y prueba en dispositivo con `HIGHSCHOOL OF THE DEAD` — KISIDA KYODAN & THE AKEBOSI ROCKETS.
+- **Estado:** implementado en rama; pendiente de validación.
+- **Lección aprendida:** normalizar metadatos añadidos por proveedores sin relajar la validación del intérprete ni eliminar números que formen parte del título.
+
+- **Hallazgo adicional (regresión de iteración 58):** el sufijo `[2021]` no era la única causa. AudD devuelve `KISIDA KYODAN & THE AKEBOSI ROCKETS`, mientras AnimeThemes acredita `Kishida Kyoudan & The Akeboshi Rockets`. La diferencia de romanización impedía validar al artista, incluso después de normalizar el título.
+- **Severidad:** alta — una identificación correcta quedaba sin asociación con el anime.
+- **Corrección adicional:** se añadieron alias de romanización específicos y conservadores para `KISIDA/KISHIDA`, `KYODAN/KYOUDAN` y `AKEBOSI/AKEBOSHI`. No se relajó la obligación de validar el artista ni el umbral general de similitud.
+- **Pruebas añadidas:** título AudD `HIGHSCHOOL OF THE DEAD[2021]` + artista AudD debe coincidir con título AnimeThemes `HIGHSCHOOL OF THE DEAD` + crédito `Kishida Kyoudan & The Akeboshi Rockets`; artista distinto debe seguir siendo rechazado.
+- **Validación:** pruebas unitarias y CI pendientes; requiere prueba en dispositivo.
+- **Lección aprendida:** la normalización de metadatos debe contemplar variantes conocidas de romanización entre proveedores, sin convertir el artista en un criterio permisivo.
+- **Validación en dispositivo (confirmada por el usuario):** la búsqueda ya reconoce correctamente la canción y su asociación con el anime.
+- **Estado:** corrección funcional confirmada por el usuario; PR pendiente de CI final y aprobación para merge.
+- **Nota:** esta confirmación valida el caso reportado; no implica que todos los casos de búsqueda estén cubiertos.
