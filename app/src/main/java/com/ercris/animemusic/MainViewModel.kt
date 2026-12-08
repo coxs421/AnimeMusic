@@ -45,6 +45,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
         private set
 
+    private val recognitionProvider: MusicRecognitionProvider = AudDRecognitionProvider { token }
     private val recorder = Recorder(app)
     private val store = LibraryStore(app)
 
@@ -70,7 +71,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Identifica con el micrófono durante [listenSeconds] segundos. */
     fun listen() {
         if (busy) return
-        if (token.isBlank()) { state = UiState.Failure("Primero escribe tu token de AudD."); return }
+        if (!recognitionProvider.isConfigured()) { state = UiState.Failure("Configura las credenciales del proveedor de reconocimiento."); return }
         viewModelScope.launch {
             try {
                 recorder.start()
@@ -94,7 +95,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun analyze(file: File) {
         state = UiState.Searching("Identificando canción…")
-        val song = withContext(Dispatchers.IO) { Api.identify(file, token) }
+        val song = withContext(Dispatchers.IO) { recognitionProvider.identify(file) }
         if (song == null) {
             state = UiState.NotFound("Tuvimos problemas para identificar tu canción, es probable que aún no la conozcamos, intenta otra vez.")
             return
@@ -107,7 +108,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun lookupThemes(song: Song) {
         state = UiState.Searching("Buscando en openings y endings…")
         try {
-            val themes = withContext(Dispatchers.IO) { Api.findAnimeThemes(song) }
+            val themes = withContext(Dispatchers.IO) { AnimeThemesApi.findAnimeThemes(song) }
             val canonicalSong = themes.firstOrNull()?.songTitle
                 ?.takeIf { it.isNotBlank() }
                 ?.let { song.copy(title = it) }
