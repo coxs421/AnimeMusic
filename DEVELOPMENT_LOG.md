@@ -17,3 +17,10 @@
 - **Validación:** pendiente de CI y prueba en dispositivo con `HIGHSCHOOL OF THE DEAD` — KISIDA KYODAN & THE AKEBOSI ROCKETS.
 - **Estado:** implementado en rama; pendiente de validación.
 - **Lección aprendida:** normalizar metadatos añadidos por proveedores sin relajar la validación del intérprete ni eliminar números que formen parte del título.
+
+- **Hallazgo adicional (regresión de iteración 58):** el sufijo `[2021]` no era la única causa. AudD devuelve `KISIDA KYODAN & THE AKEBOSI ROCKETS`, mientras AnimeThemes acredita `Kishida Kyoudan & The Akeboshi Rockets`. La diferencia de romanización impedía validar al artista, incluso después de normalizar el título.
+- **Severidad:** alta — una identificación correcta quedaba sin asociación con el anime.
+- **Corrección adicional:** se añadieron alias de romanización específicos y conservadores para `KISIDA/KISHIDA`, `KYODAN/KYOUDAN` y `AKEBOSI/AKEBOSHI`. No se relajó la obligación de validar el artista ni el umbral general de similitud.
+- **Pruebas añadidas:** título AudD `HIGHSCHOOL OF THE DEAD[2021]` + artista AudD debe coincidir con título AnimeThemes `HIGHSCHOOL OF THE DEAD` + crédito `Kishida Kyoudan & The Akeboshi Rockets`; artista distinto debe seguir siendo rechazado.
+- **Validación:** pruebas unitarias y CI pendientes; requiere prueba en dispositivo.
+- **Lección aprendida:** la normalización de metadatos debe contemplar variantes conocidas de romanización entre proveedores, sin convertir el artista en un criterio permisivo.
