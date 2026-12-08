@@ -75,11 +75,21 @@ internal object SongTitleMatcher {
         return if (similarity >= 0.80) 1 else null
     }
 
+    // Variantes de romanización observadas en los créditos de este tema:
+    // AudD: KISIDA KYODAN & THE AKEBOSI ROCKETS
+    // AnimeThemes: Kishida Kyoudan & The Akeboshi Rockets
+    // Solo se canonicalizan estas grafías conocidas; no se relaja el umbral general.
+    private fun normalizeArtist(value: String): String =
+        normalize(value)
+            .replace("kisida", "kishida")
+            .replace("kyodan", "kyoudan")
+            .replace("akebosi", "akeboshi")
+
     fun artistMatches(requested: String, candidates: List<String>): Boolean {
-        val wanted = normalize(requested)
+        val wanted = normalizeArtist(requested)
         if (wanted.isBlank()) return false
         return candidates.any { candidate ->
-            val actual = normalize(candidate)
+            val actual = normalizeArtist(candidate)
             if (actual.isBlank()) false
             else if (actual == wanted) true
             else {
