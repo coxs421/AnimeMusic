@@ -12,6 +12,11 @@ internal object SongTitleMatcher {
     private val versionTag = Regex(
         """(?i)\s*[\(\[\{（【]\s*(?:instrumental|inst\.?|tv\s*size|tv\s*ver(?:sion)?|short\s*ver(?:sion)?|full\s*ver(?:sion)?|off\s*vocal|karaoke|original\s*soundtrack|ost\s*version)\s*[\)\]\}）】]\s*$"""
     )
+    // AudD puede añadir el año entre corchetes al final del título: "HIGHSCHOOL OF THE DEAD[2021]".
+    // Se limita a años plausibles para no eliminar números que formen parte del nombre de una canción.
+    private val trailingYearTag = Regex(
+        """\s*[\(\[\{（【]\s*(?:19|20)\d{2}\s*[\)\]\}）】]\s*$"""
+    )
     private val trailingFeature = Regex("""(?i)\s+(?:feat\.?|ft\.?)\s+.+$""")
     private val unbracketedVersion = Regex(
         """(?i)(?:\s*[-–—]\s*|\s+)(?:instrumental|inst\.?|tv\s*size|tv\s*ver(?:sion)?|short\s*ver(?:sion)?|full\s*ver(?:sion)?|off\s*vocal|karaoke)\s*$"""
@@ -35,6 +40,7 @@ internal object SongTitleMatcher {
         do {
             previous = result
             result = versionTag.replace(result, "").trim()
+            result = trailingYearTag.replace(result, "").trim()
             result = unbracketedVersion.replace(result, "").trim()
             result = trailingFeature.replace(result, "").trim()
         } while (result != previous)
