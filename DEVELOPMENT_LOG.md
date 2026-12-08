@@ -27,3 +27,14 @@
 - **Validación en dispositivo (confirmada por el usuario):** la búsqueda ya reconoce correctamente la canción y su asociación con el anime.
 - **Estado:** corrección funcional confirmada por el usuario; PR pendiente de CI final y aprobación para merge.
 - **Nota:** esta confirmación valida el caso reportado; no implica que todos los casos de búsqueda estén cubiertos.
+
+## Iteración 59 — 0.59-beta
+- **Objetivo:** desacoplar el reconocimiento acústico de la consulta de metadatos de anime para permitir evaluar e incorporar proveedores alternativos sin alterar la lógica de AnimeThemes, biblioteca o interfaz.
+- **Hallazgo:** la llamada HTTP de AudD estaba implementada dentro de `Api.kt`, junto con las consultas GraphQL/REST de AnimeThemes. `MainViewModel` dependía directamente de ese método y de la configuración específica del token AudD.
+- **Severidad:** media — el acoplamiento dificultaba sustituir o comparar arquitecturas de reconocimiento y ampliaba el impacto de futuros cambios.
+- **Cambios:** crear el contrato `MusicRecognitionProvider`; encapsular AudD en `AudDRecognitionProvider`; mover la consulta de anime a `AnimeThemesApi`; inyectar el proveedor actual en `MainViewModel` manteniendo el token local y el comportamiento de usuario.
+- **Alcance excluido:** no se incorpora otro proveedor, no se cambia el formato de audio, la duración de captura, la interfaz, biblioteca ni la asociación canción-anime.
+- **Pruebas:** pendientes de Android CI y revisión del diff. Debe verificarse que AudD conserva el mismo multipart, tratamiento de respuestas y metadatos.
+- **Validación en dispositivo:** pendiente.
+- **Estado:** refactorización en rama `refactor/music-recognition-providers`; no integrada en `main`.
+- **Lección aprendida:** cada motor de reconocimiento debe implementar un contrato común y entregar el mismo modelo `Song`; la consulta AnimeThemes debe permanecer independiente del proveedor que identificó el audio.
