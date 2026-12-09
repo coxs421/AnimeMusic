@@ -834,6 +834,16 @@ private fun SettingsScreen(vm: MainViewModel, onToken: () -> Unit, onDeleteAll: 
                 Text("Editar", color = Cyan, fontWeight = FontWeight.Bold)
             }
         }
+        OutlinedButton(
+            onClick = onDeleteAll,
+            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, Color(0xFFFF8298)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF8298))
+        ) {
+            Icon(Icons.Filled.Delete, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Eliminar todos los datos")
+        }
     }
 }
 
