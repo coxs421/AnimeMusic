@@ -246,8 +246,8 @@ private fun App(vm: MainViewModel) {
             TokenDialog(
                 current = vm.token,
                 error = unlockError,
-                onSave = { value, password ->
-                    runCatching { vm.saveToken(value, password) }
+                onSave = { value ->
+                    runCatching { vm.saveToken(value) }
                         .onSuccess { unlockError = null; showToken = false; showWelcome = false }
                         .onFailure { unlockError = it.message ?: "No se pudo guardar el token." }
                 },
@@ -288,8 +288,9 @@ private fun StorageAccessDialog(error: String?, onChoose: () -> Unit) {
             Column {
                 Text(
                     "Selecciona una carpeta para guardar de forma persistente la biblioteca de música y el token de AudD. " +
-                        "Los archivos permanecerán en el dispositivo aunque desinstales la aplicación. " +
-                        "Al reinstalar, deberás seleccionar nuevamente esta misma carpeta.",
+                        "El token se guardará sin contraseña en esta carpeta para facilitar su recuperación. " +
+                        "Al reinstalar, deberás seleccionar nuevamente esta misma carpeta. " +
+                        "Cualquier aplicación con acceso a la carpeta podría leer el token.",
                     color = Muted, fontSize = 14.sp
                 )
                 if (error != null) {
@@ -355,7 +356,7 @@ private fun ResetTokenDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         title = { Text("Restablecer token", color = Color(0xFFFF8298), fontWeight = FontWeight.Bold) },
         text = {
             Text(
-                "Se eliminará únicamente el token cifrado. La biblioteca se conservará. Después podrás ingresar un nuevo token de AudD y crear otra contraseña de recuperación.",
+                "Se eliminará únicamente el token guardado. La biblioteca se conservará. Después podrás ingresar un nuevo token de AudD.",
                 color = Muted
             )
         },
@@ -372,7 +373,7 @@ private fun DeleteAllDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         title = { Text("Eliminar todos los datos", color = Color(0xFFFF8298), fontWeight = FontWeight.Bold) },
         text = {
             Text(
-                "Esta acción eliminará permanentemente la biblioteca de música y el token cifrado de AudD guardados en la carpeta compartida. No se puede deshacer.",
+                "Esta acción eliminará permanentemente la biblioteca de música y el token de AudD guardados en la carpeta compartida. No se puede deshacer.",
                 color = Muted
             )
         },
@@ -1127,7 +1128,7 @@ private fun WelcomeDialog(
             Text(
                 "Para identificar canciones necesitas contar con un token de AudD. " +
                     "Si todavía no tienes uno, puedes solicitarlo en la página oficial. " +
-                    "El token se guarda únicamente en este teléfono.",
+                    "El token se guarda en la carpeta que seleccionaste junto a tu biblioteca.",
                 color = Muted,
                 fontSize = 14.sp
             )
@@ -1164,11 +1165,10 @@ private fun WelcomeDialog(
 private fun TokenDialog(
     current: String,
     error: String?,
-    onSave: (String, String) -> Unit,
+    onSave: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var draft by remember { mutableStateOf(current) }
-    var recoveryPassword by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = PanelLight,
@@ -1176,20 +1176,13 @@ private fun TokenDialog(
         text = {
             Column {
                 Text(
-                    "Ingresa tu token de AudD. Crea una contraseña de recuperación de al menos 8 caracteres: se utilizará para cifrarlo y deberás recordarla para restaurarlo después de reinstalar la app.",
+                    "Ingresa tu token de AudD. Se guardará en la carpeta seleccionada junto a tu biblioteca para que puedas recuperarlo al reinstalar la aplicación.",
                     color = Muted, fontSize = 13.sp
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = draft, onValueChange = { draft = it },
                     label = { Text("Token de AudD") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = recoveryPassword, onValueChange = { recoveryPassword = it },
-                    label = { Text("Contraseña de recuperación") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1201,8 +1194,8 @@ private fun TokenDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(draft, recoveryPassword) },
-                enabled = draft.isNotBlank() && recoveryPassword.length >= 8
+                onClick = { onSave(draft) },
+                enabled = draft.isNotBlank()
             ) { Text("Guardar", color = Cyan) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Muted) } }
