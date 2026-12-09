@@ -41,7 +41,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private var dataStore: PersistentDataStore? = null
 
-    /** La credencial solo vive en memoria tras desbloquearse; el archivo compartido está cifrado. */
+    /** La credencial se carga desde la carpeta SAF compartida y permanece en memoria durante la sesión. */
     var token by mutableStateOf("")
         private set
 
