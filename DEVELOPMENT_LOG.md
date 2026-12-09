@@ -106,3 +106,15 @@
 - **Lecciones aprendidas:** la clave de firma debe tratarse como parte permanente de la identidad de distribución; la persistencia segura tras reinicios y la recuperación tras reinstalación son problemas distintos y requieren mecanismos diferentes.
 
 - **Resultado CI inicial:** ejecución 48218160724 se detuvo correctamente en la validación de firma porque los cuatro secretos aún no están configurados; Gradle y las pruebas no llegaron a ejecutarse. No se generó APK.
+
+
+## Ajuste de alcance — Iteración 64 (desbloqueo automático AudD)
+- **Decisión del usuario:** se pospone la firma persistente de APK mediante GitHub Actions hasta disponer de Android Studio. La keystore generada durante la preparación fue descartada por el usuario; no se utilizará ni se solicitarán secretos de firma.
+- **Alcance activo:** conservar exclusivamente el desbloqueo automático del token AudD después de la primera recuperación correcta en una misma instalación.
+- **Implementación conservada:** tras guardar o desbloquear el token, la clave derivada se envuelve con AES-GCM mediante una clave de Android Keystore y se almacena el envoltorio cifrado en preferencias privadas. En inicios posteriores se intenta recuperar automáticamente el token.
+- **Límite conocido:** Android puede eliminar la clave de Android Keystore al desinstalar la aplicación. Tras reinstalar, se debe volver a seleccionar la carpeta SAF y puede ser necesario introducir la contraseña de recuperación. La contraseña en texto plano no se guarda.
+- **Firma/CI:** se retira de esta iteración la exigencia de firma persistente. El workflow vuelve al comportamiento previo: si no existen secretos opcionales, genera un APK con la clave debug temporal, que no garantiza actualización in-place entre builds. La gestión de firma queda aplazada para una etapa posterior con Android Studio.
+- **Alcance excluido:** no se modifican el reconocimiento acústico, AudD como proveedor, AnimeThemes, la biblioteca, la captura ni la interfaz musical.
+- **Validación pendiente:** ejecutar CI (pruebas unitarias y assembleDebug) y probar en dispositivo: guardar token, cerrar/reabrir la app, reiniciar el dispositivo, desbloqueo manual tras pérdida de clave local y conservación de biblioteca.
+- **Estado:** ajuste de alcance aplicado en rama de la PR #30; pendiente de CI y validación del usuario. No integrado en `main`.
+- **Lección aprendida:** el desbloqueo automático entre reinicios de una instalación es distinto de la recuperación tras reinstalación; la clave del Android Keystore no debe tratarse como mecanismo de recuperación portable.
