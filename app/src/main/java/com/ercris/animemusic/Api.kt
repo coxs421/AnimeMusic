@@ -2,13 +2,10 @@ package com.ercris.animemusic
 
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 data class ThemeMatch(
@@ -22,32 +19,11 @@ data class ThemeMatch(
 
 data class Song(val title: String, val artist: String, val album: String?)
 
-object Api {
+object AnimeThemesApi {
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(40, TimeUnit.SECONDS)
         .build()
-
-    /** Identifica la canción con AudD. Devuelve null si no hubo coincidencia. */
-    fun identify(audio: File, token: String): Song? {
-        require(token.isNotBlank()) { "Falta el token de AudD" }
-        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
-            .addFormDataPart("api_token", token)
-            .addFormDataPart(
-                "file", audio.name,
-                audio.asRequestBody("application/octet-stream".toMediaType())
-            )
-            .build()
-        val req = Request.Builder().url("https://api.audd.io/").post(body).build()
-        client.newCall(req).execute().use { res ->
-            val json = JSONObject(res.body?.string() ?: return null)
-            if (json.optString("status") != "success") {
-                error(json.optJSONObject("error")?.optString("error_message") ?: "Error de AudD")
-            }
-            val r = json.optJSONObject("result") ?: return null
-            return Song(r.optString("title"), r.optString("artist"), r.optString("album").ifBlank { null })
-        }
-    }
 
     /** Reintenta ante errores temporales HTTP o fallos de red. */
     private fun executeWithRetry(req: Request, attempts: Int = 2): okhttp3.Response {
