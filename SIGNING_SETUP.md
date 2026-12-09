@@ -1,12 +1,10 @@
-# Configurar firma persistente de APK
+# Firma persistente de Anime Music
 
-Anime Music 0.62-beta cambia a un nuevo identificador de aplicación. Para que Android acepte las futuras versiones como actualizaciones, todos los APK deben conservar exactamente el mismo certificado de firma.
+Desde 0.64-beta, GitHub Actions y Gradle exigen una keystore persistente. Si falta algún secreto o no coincide el certificado, la compilación falla: no se genera un APK con una clave debug temporal.
 
-El workflow de GitHub Actions admite una keystore persistente. Si no se configuran los secretos, la compilación usa la clave debug temporal del runner y **no debe instalarse como versión de uso continuo**, porque una compilación posterior podría tener otra firma.
+## 1. Crear una keystore permanente
 
-## 1. Crear una keystore
-
-En un equipo con Java/Android SDK o en Termux para Android, ejecuta:
+En Termux (Android) o en un equipo con Java, instala/dispón de OpenJDK y ejecuta:
 
 ```bash
 keytool -genkeypair -v \
@@ -15,43 +13,63 @@ keytool -genkeypair -v \
   -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-Guarda en un lugar seguro la contraseña del almacén, la contraseña de la clave y el alias. No pierdas el archivo `animemusic-signing.jks`: sin él no podrás firmar futuras actualizaciones compatibles.
+Usa contraseñas robustas y diferentes para el almacén y la clave si lo prefieres. Anota el alias y ambas contraseñas en un gestor de contraseñas. No compartas esos valores en el chat ni los subas al repositorio.
+
+La keystore es irremplazable para las actualizaciones futuras. Conserva al menos dos copias de respaldo cifradas en ubicaciones seguras. No guardes la única copia en el teléfono donde se compila.
 
 Convierte el archivo a Base64 en una sola línea:
-
-```bash
-base64 -w 0 animemusic-signing.jks
-```
-
-En Termux, si `-w 0` no está disponible, usa:
 
 ```bash
 base64 animemusic-signing.jks | tr -d '\n'
 ```
 
-## 2. Crear GitHub Actions Secrets
+Copia la salida completa de forma privada. No la publiques en archivos, issues, PR o logs.
 
-En el repositorio, abre **Settings → Secrets and variables → Actions → New repository secret** y crea estos cuatro secretos:
+## 2. Configurar GitHub Actions Secrets
+
+En el repositorio abre **Settings → Secrets and variables → Actions → New repository secret** y crea:
 
 | Nombre | Valor |
 |---|---|
-| `ANIMEMUSIC_KEYSTORE_BASE64` | Contenido Base64 completo del archivo JKS |
+| `ANIMEMUSIC_KEYSTORE_BASE64` | Contenido Base64 completo del JKS |
 | `ANIMEMUSIC_KEYSTORE_PASSWORD` | Contraseña del almacén |
-| `ANIMEMUSIC_KEY_ALIAS` | `animemusic` (o el alias que elegiste) |
+| `ANIMEMUSIC_KEY_ALIAS` | Alias creado (por ejemplo, `animemusic`) |
 | `ANIMEMUSIC_KEY_PASSWORD` | Contraseña de la clave |
 
-No publiques el JKS, las contraseñas ni el contenido Base64 en el repositorio, issues, PR o registros de Actions.
+No envíes las contraseñas ni el Base64 al asistente. Configúralos directamente en GitHub.
 
-## 3. Validar antes de instalar
+## 3. Validación automática
 
-1. Configura los cuatro secretos antes de descargar e instalar el APK 0.62-beta.
-2. Ejecuta el workflow desde **Actions → Android CI → Run workflow** o vuelve a ejecutar el workflow de la PR.
-3. Comprueba que el paso **Configure persistent APK signing** indique que la firma persistente está configurada.
-4. Descarga el artefacto `AnimeMusic-debug-apk`.
-5. Conserva una copia segura de la keystore y sus contraseñas.
+El workflow:
+1. Rechaza la compilación si falta cualquiera de los cuatro secretos.
+2. Decodifica el JKS y valida contraseña y alias.
+3. Configura Gradle para firmar las variantes debug y release con esa keystore.
+4. Comprueba que el SHA-256 del certificado dentro del APK coincide con el certificado exportado del JKS.
+5. Publica el SHA-256 en el resumen de GitHub Actions.
 
-No instales un APK compilado con firma temporal si pretendes actualizarlo con versiones posteriores firmadas con la keystore persistente. Si ya instalaste uno temporal, Android puede rechazar la actualización cuando cambie el certificado; en ese caso habrá que exportar los datos o reinstalar.
+Mientras se utilice el mismo JKS y alias, el certificado será el mismo en las compilaciones posteriores. No generes otra keystore para una actualización.
 
-## 4. Identidad de la aplicación
+## 4. Migración desde APK temporales 0.62/0.63
 
-La versión nueva utiliza `com.ercris.animemusic.next`. La app anterior `com.ercris.animemusic` se considera independiente y puede permanecer instalada. Las actualizaciones de 0.62-beta en adelante deben mantener el nuevo identificador y la misma keystore.
+Los APK anteriores se firmaron con claves temporales distintas. Android no permite actualizarlos con el certificado nuevo. Para la primera instalación estable:
+1. Configura los cuatro secretos.
+2. Descarga el APK 0.64-beta generado con firma persistente.
+3. Respalda la keystore y sus contraseñas.
+4. Desinstala la instalación temporal anterior e instala el APK 0.64-beta.
+5. Selecciona nuevamente la carpeta SAF compartida.
+6. Introduce la contraseña de recuperación del token una vez. Después, esta instalación recordará el acceso usando Android Keystore.
+
+Los archivos de la carpeta SAF (biblioteca y token cifrado) no son datos privados de la app y normalmente permanecen al desinstalar, pero el permiso SAF debe concederse otra vez.
+
+## 5. Recuperación y respaldo
+
+- Guarda el archivo JKS original y sus contraseñas en un gestor seguro.
+- Mantén dos copias cifradas del JKS en ubicaciones independientes.
+- Si se pierde el JKS o alguna contraseña, no será posible firmar actualizaciones compatibles con las instalaciones existentes.
+- Nunca regeneres una keystore para sustituir la anterior.
+
+## 6. Límite de la contraseña AudD tras reinstalar
+
+La app cifra la clave de acceso local mediante Android Keystore para evitar pedir la contraseña después de cerrar y abrir Anime Music o reiniciar el teléfono.
+
+Android puede eliminar la clave de Android Keystore cuando se desinstala la aplicación. Por eso, después de reinstalar, la app puede necesitar nuevamente la contraseña de recuperación, aunque el archivo `audd_token.enc` siga en la carpeta compartida. No se guarda la contraseña en texto plano ni una clave reutilizable junto al archivo compartido, porque eso anularía la protección del cifrado.
