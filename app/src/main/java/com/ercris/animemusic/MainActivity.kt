@@ -90,6 +90,7 @@ private val AnimeColors = darkColorScheme(
 )
 
 private val NeonBrush = Brush.linearGradient(listOf(Cyan, Violet))
+private const val AUDD_DASHBOARD_URL = "https://dashboard.audd.io/"
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
@@ -111,6 +112,7 @@ private fun App(vm: MainViewModel) {
     val ctx = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var showToken by remember { mutableStateOf(false) }
+    var showWelcome by remember { mutableStateOf(vm.token.isBlank()) }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.listen()
@@ -147,6 +149,17 @@ private fun App(vm: MainViewModel) {
                     BottomNavigationBar(selectedTab = selectedTab, onSelect = { selectedTab = it })
                 }
             }
+        }
+        if (showWelcome) {
+            WelcomeDialog(
+                onHaveToken = {
+                    showWelcome = false
+                    showToken = true
+                },
+                onRequestToken = {
+                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AUDD_DASHBOARD_URL)))
+                }
+            )
         }
         if (showToken) {
             TokenDialog(
@@ -872,6 +885,58 @@ private fun Thumb(url: String?) {
 }
 
 // ───────────────────────── Token ─────────────────────────
+
+@Composable
+private fun WelcomeDialog(
+    onHaveToken: () -> Unit,
+    onRequestToken: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = {},
+        containerColor = PanelLight,
+        title = {
+            Text(
+                "¡Bienvenido a Anime Music!",
+                color = Cyan,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Text(
+                "Para identificar canciones necesitas contar con un token de AudD. " +
+                    "Si todavía no tienes uno, puedes solicitarlo en la página oficial. " +
+                    "El token se guarda únicamente en este teléfono.",
+                color = Muted,
+                fontSize = 14.sp
+            )
+        },
+        confirmButton = {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onHaveToken,
+                    modifier = Modifier.weight(1f),
+                    border = BorderStroke(1.dp, Cyan),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)
+                ) {
+                    Text("Ya lo Tengo", maxLines = 1)
+                }
+                Button(
+                    onClick = onRequestToken,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Cyan,
+                        contentColor = Bg
+                    )
+                ) {
+                    Text("Solicitar", maxLines = 1, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    )
+}
 
 @Composable
 private fun TokenDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
