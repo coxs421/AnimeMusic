@@ -6,7 +6,7 @@ import androidx.documentfile.provider.DocumentFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
-import java.util.Base64
+import android.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
@@ -40,9 +40,9 @@ class PersistentDataStore(private val context: Context, treeUri: Uri) {
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(128, iv))
         val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
         val json = JSONObject().put("version", 1)
-            .put("salt", Base64.getEncoder().encodeToString(salt))
-            .put("iv", Base64.getEncoder().encodeToString(iv))
-            .put("ciphertext", Base64.getEncoder().encodeToString(encrypted))
+            .put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+            .put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
+            .put("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
         val target = file("audd_token.enc", "application/octet-stream", true)
             ?: error("No se pudo crear el archivo del token.")
         context.contentResolver.openOutputStream(target.uri, "wt")!!.use { it.write(json.toString().toByteArray()) }
@@ -52,9 +52,9 @@ class PersistentDataStore(private val context: Context, treeUri: Uri) {
         val target = file("audd_token.enc", "application/octet-stream")
             ?: throw IllegalStateException("No existe un token guardado.")
         val json = context.contentResolver.openInputStream(target.uri)!!.bufferedReader().use { JSONObject(it.readText()) }
-        val salt = Base64.getDecoder().decode(json.getString("salt"))
-        val iv = Base64.getDecoder().decode(json.getString("iv"))
-        val encrypted = Base64.getDecoder().decode(json.getString("ciphertext"))
+        val salt = Base64.decode(json.getString("salt"), Base64.NO_WRAP)
+        val iv = Base64.decode(json.getString("iv"), Base64.NO_WRAP)
+        val encrypted = Base64.decode(json.getString("ciphertext"), Base64.NO_WRAP)
         val spec = PBEKeySpec(password.toCharArray(), salt, 150_000, 256)
         val keyBytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
         spec.clearPassword()
