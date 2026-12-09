@@ -97,8 +97,12 @@ class PersistentDataStore(private val context: Context, treeUri: Uri) {
         context.contentResolver.openOutputStream(target.uri, "wt")!!.use { it.write(arr.toString().toByteArray()) }
     }
 
+    fun deleteToken() {
+        file("audd_token.enc", "application/octet-stream")?.delete()
+    }
+
     fun clearAll() {
         file("library.json", "application/json")?.delete()
-        file("audd_token.enc", "application/octet-stream")?.delete()
+        deleteToken()
     }
 }
