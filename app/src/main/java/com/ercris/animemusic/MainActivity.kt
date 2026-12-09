@@ -214,9 +214,10 @@ private fun App(vm: MainViewModel) {
         if (showToken) {
             TokenDialog(
                 current = vm.token,
+                error = unlockError,
                 onSave = { value, password ->
                     runCatching { vm.saveToken(value, password) }
-                        .onSuccess { showToken = false; showWelcome = false }
+                        .onSuccess { unlockError = null; showToken = false; showWelcome = false }
                         .onFailure { unlockError = it.message ?: "No se pudo guardar el token." }
                 },
                 onDismiss = { showToken = false }
@@ -1084,6 +1085,7 @@ private fun WelcomeDialog(
 @Composable
 private fun TokenDialog(
     current: String,
+    error: String?,
     onSave: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1113,6 +1115,10 @@ private fun TokenDialog(
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (error != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(error, color = Color(0xFFFF8298), fontSize = 12.sp)
+                }
             }
         },
         confirmButton = {
