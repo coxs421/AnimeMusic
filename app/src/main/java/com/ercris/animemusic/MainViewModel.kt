@@ -64,6 +64,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val store = PersistentDataStore(getApplication(), uri)
             dataStore = store
+            token = ""
+            tokenUnlocked = false
             prefs.edit().putString("storage_tree_uri", uri.toString()).apply()
             viewModelScope.launch {
                 try {
@@ -76,6 +78,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     } else loaded
                     library = finalList
                     hasStoredToken = withContext(Dispatchers.IO) { store.hasToken() }
+                    if (hasStoredToken) {
+                        val restoredToken = withContext(Dispatchers.IO) { store.unlockTokenAutomatically() }
+                        if (!restoredToken.isNullOrBlank()) {
+                            token = restoredToken
+                            tokenUnlocked = true
+                        }
+                    }
                     storageReady = true
                     storageError = null
                 } catch (e: Exception) {
