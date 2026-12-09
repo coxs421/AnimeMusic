@@ -89,3 +89,18 @@
 - **Pruebas:** pendiente de Android CI, generación del APK y prueba del usuario en dispositivo. Verificar duración percibida de 3 segundos, visualización completa en distintas relaciones de aspecto y aparición posterior del selector SAF/bienvenida/desbloqueo según corresponda.
 - **Estado:** implementado en rama independiente; pendiente de CI y revisión del usuario. El usuario realizará personalmente el merge.
 - **Lección aprendida:** la imagen de presentación se mantiene como recurso local empaquetado para no depender de red durante el arranque.
+
+
+## Iteración 64 — 0.64-beta
+- **Objetivos:** establecer firma APK persistente obligatoria para las compilaciones futuras y evitar solicitar la contraseña de recuperación del token AudD en cada inicio de la misma instalación.
+- **Firma y hallazgo:** las iteraciones anteriores permitían que GitHub Actions continuara con la clave debug efímera cuando faltaban secretos. Los APK 0.62-beta y 0.63-beta fueron firmados con certificados distintos, por lo que Android rechazó la actualización in-place.
+- **Severidad:** alta — la firma cambiante impide instalar actualizaciones sobre la aplicación existente.
+- **Corrección prevista:** exigir los cuatro secretos de firma, validar el archivo JKS y el alias antes de compilar, firmar variantes debug/release con la misma keystore y comparar el SHA-256 del certificado incluido en el APK con el certificado exportado de esa keystore. No habrá fallback a firma temporal.
+- **Persistencia del token:** tras guardar un token o desbloquearlo correctamente, la clave derivada de la contraseña se cifra con una clave AES del Android Keystore y se conserva el envoltorio cifrado en preferencias privadas. En los siguientes inicios, se intenta desbloquear automáticamente. La contraseña en texto plano no se almacena.
+- **Límite de reinstalación:** Android puede eliminar las claves de Android Keystore al desinstalar la app. En ese caso, el usuario deberá volver a seleccionar la carpeta SAF e introducir la contraseña de recuperación. No se almacenará una copia de la contraseña ni una clave descifrable junto al archivo compartido.
+- **Alcance excluido:** no modificar reconocimiento AudD, proveedor musical, asociación AnimeThemes, captura, biblioteca ni navegación.
+- **Versionado:** versionCode = 64, versionName = 0.64-beta.
+- **Validación pendiente:** confirmar los cuatro GitHub Actions Secrets, ejecutar pruebas unitarias y compilación, comprobar que el SHA-256 del APK coincide con la keystore, y probar en dispositivo: guardar token, cerrar/reabrir, reiniciar teléfono, cambiar de carpeta, restablecer token y reinstalar.
+- **Migración de firma:** los APK anteriores se generaron con claves temporales. La primera instalación firmada con la nueva keystore no podrá actualizar esos APK; será necesario desinstalar la versión temporal e instalar la 0.64-beta firmada de forma estable. Los archivos de la carpeta SAF deben conservarse, pero habrá que conceder nuevamente el permiso de carpeta y desbloquear el token con la contraseña.
+- **Estado:** implementación en rama independiente `feature/0.64-persistent-signing-token-unlock`; pendiente de CI y pruebas del usuario. El usuario realizará el merge.
+- **Lecciones aprendidas:** la clave de firma debe tratarse como parte permanente de la identidad de distribución; la persistencia segura tras reinicios y la recuperación tras reinstalación son problemas distintos y requieren mecanismos diferentes.
