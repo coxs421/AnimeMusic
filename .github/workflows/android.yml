@@ -18,12 +18,34 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Configure persistent APK signing (optional for CI)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANIMEMUSIC_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANIMEMUSIC_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANIMEMUSIC_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANIMEMUSIC_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/animemusic-signing.jks"
+            {
+              echo "ANIMEMUSIC_KEYSTORE_PATH=$RUNNER_TEMP/animemusic-signing.jks"
+              echo "ANIMEMUSIC_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "ANIMEMUSIC_KEY_ALIAS=$KEY_ALIAS"
+              echo "ANIMEMUSIC_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Persistent signing configured."
+          else
+            echo "::warning::Persistent signing secrets are missing. This CI APK uses the ephemeral debug key and is not guaranteed to update an installed APK."
+          fi
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Run unit tests
         run: gradle testDebugUnitTest
       - name: Build debug APK
         run: gradle assembleDebug
+      - name: Verify APK signature
+        run: |
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

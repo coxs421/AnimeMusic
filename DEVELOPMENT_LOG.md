@@ -61,3 +61,19 @@
 - **Validación:** pendiente de CI, compilación APK y prueba en dispositivo.
 - **Estado:** implementado en rama `feature/audd-welcome-popup`; pendiente de revisión y aprobación del usuario.
 - **Lección aprendida:** los requisitos de configuración de un proveedor externo deben explicarse antes de la primera identificación y ofrecer un acceso directo a su portal oficial.
+
+
+## Iteración 62 — 0.62-beta
+- **Objetivo:** persistir la biblioteca y el token de AudD en una carpeta compartida elegida por el usuario, para conservar los archivos tras desinstalar y reinstalar la aplicación.
+- **Identificador de paquete:** se cambia `applicationId` a `com.ercris.animemusic.next`. Android tratará esta edición como una aplicación independiente; la instalación anterior puede permanecer instalada y no se migran automáticamente sus datos privados.
+- **Acceso al almacenamiento:** antes de la bienvenida se muestra un diálogo que explica el uso de la carpeta y abre el selector SAF de Android. No se solicitan permisos generales de almacenamiento. Tras reinstalar, el usuario debe volver a seleccionar la carpeta compartida para conceder acceso.
+- **Biblioteca:** se persiste como `library.json` en la carpeta seleccionada. Se conserva la lectura de la biblioteca privada antigua como migración de respaldo cuando esté disponible.
+- **Token AudD:** se guarda como `audd_token.enc`, cifrado con AES-256-GCM y una clave derivada mediante PBKDF2-HMAC-SHA256. La contraseña de recuperación no se almacena; debe recordarse e ingresarse al iniciar la app para desbloquear el token. Si se olvida, se puede eliminar únicamente el token y conservar la biblioteca.
+- **Bienvenida:** solo se presenta cuando no existe un token guardado. Si existe, primero se solicita la contraseña de recuperación; tras desbloquearlo se omite la bienvenida.
+- **Eliminación:** Ajustes incorpora «Eliminar todos los datos» con confirmación explícita; borra biblioteca y token cifrado. La carpeta compartida y el permiso concedido no se eliminan.
+- **Seguridad/privacidad:** el token no se almacena en texto plano ni se guarda la contraseña. El contenido compartido permanece accesible según los permisos que el usuario otorgue a otras aplicaciones y al sistema de archivos.
+- **Firma APK:** el workflow admite una keystore persistente mediante GitHub Secrets. Si esos secretos no están configurados, el APK CI usa la clave debug efímera del runner y no garantiza actualizaciones in-place entre compilaciones. Antes de instalar la primera APK de esta nueva identidad y para poder actualizarla posteriormente, se deben configurar los cuatro secretos indicados en `SIGNING_SETUP.md`.
+- **Alcance excluido:** no se modifica AudD, el reconocimiento acústico, AnimeThemes, la normalización de títulos, las duraciones de captura ni la interfaz de resultados.
+- **Validación:** pendiente de CI, inspección del APK y pruebas del usuario en dispositivo (selección de carpeta, persistencia, desbloqueo, restauración tras reinstalación y borrado).
+- **Estado:** implementado en rama independiente `feature/persistent-user-storage`; no integrado en `main`. El merge queda a cargo del usuario.
+- **Lecciones aprendidas:** los permisos SAF se deben volver a conceder después de reinstalar; una credencial cifrada persistente necesita un secreto de recuperación externo a Android Keystore si debe sobrevivir a la desinstalación. La firma estable del APK es independiente de la persistencia de los datos.

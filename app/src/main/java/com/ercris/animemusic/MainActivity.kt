@@ -112,7 +112,38 @@ private fun App(vm: MainViewModel) {
     val ctx = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var showToken by remember { mutableStateOf(false) }
-    var showWelcome by remember { mutableStateOf(vm.token.isBlank()) }
+    var showWelcome by remember { mutableStateOf(false) }
+    var showUnlock by remember { mutableStateOf(false) }
+    var showDeleteAll by remember { mutableStateOf(false) }
+    var showResetToken by remember { mutableStateOf(false) }
+    var unlockError by remember { mutableStateOf<String?>(null) }
+
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                ctx.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                vm.attachStorage(uri)
+            }.onFailure { unlockError = it.message ?: "No se pudo guardar el acceso a la carpeta." }
+        }
+    }
+
+    LaunchedEffect(vm.storageReady, vm.hasStoredToken, vm.tokenUnlocked) {
+        if (!vm.storageReady) {
+            showWelcome = false
+            showUnlock = false
+        } else if (vm.hasStoredToken && !vm.tokenUnlocked) {
+            showUnlock = true
+            showWelcome = false
+        } else if (!vm.hasStoredToken) {
+            showUnlock = false
+            showWelcome = true
+        } else {
+            showUnlock = false
+            showWelcome = false
+        }
+    }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) vm.listen()
@@ -141,7 +172,11 @@ private fun App(vm: MainViewModel) {
                             onOpenLibrary = { vm.reset(); selectedTab = 1 }
                         )
                         selectedTab == 1 -> LibraryScreen(vm = vm, onBack = { selectedTab = 0 })
-                        selectedTab == 2 -> SettingsScreen(vm = vm, onToken = { showToken = true })
+                        selectedTab == 2 -> SettingsScreen(
+                            vm = vm,
+                            onToken = { showToken = true },
+                            onDeleteAll = { showDeleteAll = true }
+                        )
                         else -> HomeScreen(vm = vm, onMic = onMic)
                     }
                 }
@@ -150,12 +185,29 @@ private fun App(vm: MainViewModel) {
                 }
             }
         }
-        if (showWelcome) {
-            WelcomeDialog(
-                onHaveToken = {
-                    showWelcome = false
-                    showToken = true
+
+        if (!vm.storageReady) {
+            StorageAccessDialog(
+                error = vm.storageError,
+                onChoose = { folderPicker.launch(null) }
+            )
+        }
+
+        if (showUnlock && vm.storageReady) {
+            UnlockTokenDialog(
+                error = unlockError,
+                onUnlock = { password ->
+                    val ok = vm.unlockToken(password)
+                    unlockError = if (ok) null else "Contraseña incorrecta o archivo dañado."
+                    if (ok) showUnlock = false
                 },
+                onForgotPassword = { showResetToken = true }
+            )
+        }
+
+        if (showWelcome && vm.storageReady && !vm.hasStoredToken) {
+            WelcomeDialog(
+                onHaveToken = { showWelcome = false; showToken = true },
                 onRequestToken = {
                     ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AUDD_DASHBOARD_URL)))
                 }
@@ -164,11 +216,142 @@ private fun App(vm: MainViewModel) {
         if (showToken) {
             TokenDialog(
                 current = vm.token,
-                onSave = { vm.saveToken(it); showToken = false },
+                error = unlockError,
+                onSave = { value, password ->
+                    runCatching { vm.saveToken(value, password) }
+                        .onSuccess { unlockError = null; showToken = false; showWelcome = false }
+                        .onFailure { unlockError = it.message ?: "No se pudo guardar el token." }
+                },
                 onDismiss = { showToken = false }
             )
         }
+        if (showResetToken) {
+            ResetTokenDialog(
+                onConfirm = {
+                    vm.deleteStoredToken()
+                    showResetToken = false
+                    showUnlock = false
+                    showWelcome = true
+                },
+                onDismiss = { showResetToken = false }
+            )
+        }
+        if (showDeleteAll) {
+            DeleteAllDialog(
+                onConfirm = {
+                    vm.deleteAllData()
+                    showDeleteAll = false
+                    showWelcome = true
+                },
+                onDismiss = { showDeleteAll = false }
+            )
+        }
     }
+}
+
+@Composable
+private fun StorageAccessDialog(error: String?, onChoose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = {},
+        containerColor = PanelLight,
+        title = { Text("Almacenamiento de Anime Music", color = Cyan, fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text(
+                    "Selecciona una carpeta para guardar de forma persistente la biblioteca de música y el token de AudD. " +
+                        "Los archivos permanecerán en el dispositivo aunque desinstales la aplicación. " +
+                        "Al reinstalar, deberás seleccionar nuevamente esta misma carpeta.",
+                    color = Muted, fontSize = 14.sp
+                )
+                if (error != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(error, color = Color(0xFFFF8298), fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onChoose, colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Bg)) {
+                Text("Seleccionar carpeta", fontWeight = FontWeight.Bold)
+            }
+        }
+    )
+}
+
+@Composable
+private fun UnlockTokenDialog(
+    error: String?,
+    onUnlock: (String) -> Unit,
+    onForgotPassword: () -> Unit
+) {
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = {},
+        containerColor = PanelLight,
+        title = { Text("Desbloquear token de AudD", color = Cyan, fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text("Se encontró un token cifrado en la carpeta seleccionada. Ingresa tu contraseña de recuperación.", color = Muted)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = password, onValueChange = { password = it },
+                    label = { Text("Contraseña de recuperación") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                if (error != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(error, color = Color(0xFFFF8298), fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                Button(onClick = { onUnlock(password) }, enabled = password.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Bg)) {
+                    Text("Desbloquear")
+                }
+                TextButton(onClick = onForgotPassword) {
+                    Text("No recuerdo la contraseña", color = Color(0xFFFF8298))
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun ResetTokenDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = PanelLight,
+        title = { Text("Restablecer token", color = Color(0xFFFF8298), fontWeight = FontWeight.Bold) },
+        text = {
+            Text(
+                "Se eliminará únicamente el token cifrado. La biblioteca se conservará. Después podrás ingresar un nuevo token de AudD y crear otra contraseña de recuperación.",
+                color = Muted
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Eliminar token", color = Color(0xFFFF8298)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Cyan) } }
+    )
+}
+
+@Composable
+private fun DeleteAllDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = PanelLight,
+        title = { Text("Eliminar todos los datos", color = Color(0xFFFF8298), fontWeight = FontWeight.Bold) },
+        text = {
+            Text(
+                "Esta acción eliminará permanentemente la biblioteca de música y el token cifrado de AudD guardados en la carpeta compartida. No se puede deshacer.",
+                color = Muted
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text("Eliminar todo", color = Color(0xFFFF8298)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Cyan) } }
+    )
 }
 
 @Composable
@@ -657,7 +840,7 @@ private fun PrimaryButton(text: String, icon: ImageVector?, onClick: () -> Unit)
 }
 
 @Composable
-private fun SettingsScreen(vm: MainViewModel, onToken: () -> Unit) {
+private fun SettingsScreen(vm: MainViewModel, onToken: () -> Unit, onDeleteAll: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -689,6 +872,16 @@ private fun SettingsScreen(vm: MainViewModel, onToken: () -> Unit) {
                 }
                 Text("Editar", color = Cyan, fontWeight = FontWeight.Bold)
             }
+        }
+        OutlinedButton(
+            onClick = onDeleteAll,
+            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, Color(0xFFFF8298)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF8298))
+        ) {
+            Icon(Icons.Filled.Delete, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Eliminar todos los datos")
         }
     }
 }
@@ -939,8 +1132,14 @@ private fun WelcomeDialog(
 }
 
 @Composable
-private fun TokenDialog(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+private fun TokenDialog(
+    current: String,
+    error: String?,
+    onSave: (String, String) -> Unit,
+    onDismiss: () -> Unit
+) {
     var draft by remember { mutableStateOf(current) }
+    var recoveryPassword by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = PanelLight,
@@ -948,24 +1147,34 @@ private fun TokenDialog(current: String, onSave: (String) -> Unit, onDismiss: ()
         text = {
             Column {
                 Text(
-                    "Para reconocer canciones necesitas un token gratuito de AudD (dashboard.audd.io). " +
-                        "Se guarda únicamente en este teléfono.",
+                    "Ingresa tu token de AudD. Crea una contraseña de recuperación de al menos 8 caracteres: se utilizará para cifrarlo y deberás recordarla para restaurarlo después de reinstalar la app.",
                     color = Muted, fontSize = 13.sp
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    label = { Text("Token") },
-                    singleLine = true,
+                    value = draft, onValueChange = { draft = it },
+                    label = { Text("Token de AudD") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions.Default,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = recoveryPassword, onValueChange = { recoveryPassword = it },
+                    label = { Text("Contraseña de recuperación") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (error != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(error, color = Color(0xFFFF8298), fontSize = 12.sp)
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(draft) }, enabled = draft.isNotBlank()) { Text("Guardar", color = Cyan) }
+            TextButton(
+                onClick = { onSave(draft, recoveryPassword) },
+                enabled = draft.isNotBlank() && recoveryPassword.length >= 8
+            ) { Text("Guardar", color = Cyan) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Muted) } }
     )

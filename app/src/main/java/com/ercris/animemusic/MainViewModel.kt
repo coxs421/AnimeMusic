@@ -2,6 +2,7 @@ package com.ercris.animemusic
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,20 +27,25 @@ sealed interface UiState {
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     var state by mutableStateOf<UiState>(UiState.Idle)
         private set
-
     var library by mutableStateOf<List<LibraryEntry>>(emptyList())
+        private set
+    var storageReady by mutableStateOf(false)
+        private set
+    var hasStoredToken by mutableStateOf(false)
+        private set
+    var tokenUnlocked by mutableStateOf(false)
+        private set
+    var storageError by mutableStateOf<String?>(null)
         private set
 
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private var dataStore: PersistentDataStore? = null
 
-    /** Token de AudD. Se guarda solo en el dispositivo; nunca va dentro del APK ni del repositorio. */
-    var token by mutableStateOf(prefs.getString("audd_token", "") ?: "")
+    /** La credencial solo vive en memoria tras desbloquearse; el archivo compartido está cifrado. */
+    var token by mutableStateOf("")
         private set
 
-    /** Duraciones de escucha permitidas, en segundos. */
     val listenOptions = listOf(6, 12)
-
-    /** Tiempo de escucha elegido por el usuario; se recuerda entre sesiones. */
     var listenSeconds by mutableStateOf(
         prefs.getInt("listen_seconds", 12).let { if (it in listenOptions) it else 12 }
     )
@@ -47,17 +53,74 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val recognitionProvider: MusicRecognitionProvider = AudDRecognitionProvider { token }
     private val recorder = Recorder(app)
-    private val store = LibraryStore(app)
 
     init {
-        viewModelScope.launch {
-            library = withContext(Dispatchers.IO) { store.load() }
+        prefs.getString("storage_tree_uri", null)?.let { saved ->
+            runCatching { attachStorage(Uri.parse(saved)) }
         }
     }
 
-    fun saveToken(value: String) {
-        token = value.trim()
-        prefs.edit().putString("audd_token", token).apply()
+    fun attachStorage(uri: Uri) {
+        try {
+            val store = PersistentDataStore(getApplication(), uri)
+            dataStore = store
+            prefs.edit().putString("storage_tree_uri", uri.toString()).apply()
+            viewModelScope.launch {
+                try {
+                    val loaded = withContext(Dispatchers.IO) { store.loadLibrary() }
+                    // Migración de seguridad: conservar la biblioteca privada antigua si existe.
+                    val legacy = LibraryStore(getApplication()).load()
+                    val finalList = if (loaded.isEmpty() && legacy.isNotEmpty()) {
+                        withContext(Dispatchers.IO) { store.saveLibrary(legacy) }
+                        legacy
+                    } else loaded
+                    library = finalList
+                    hasStoredToken = withContext(Dispatchers.IO) { store.hasToken() }
+                    storageReady = true
+                    storageError = null
+                } catch (e: Exception) {
+                    storageError = e.message ?: "No se pudo acceder a la carpeta."
+                    storageReady = false
+                }
+            }
+        } catch (e: Exception) {
+            storageError = e.message ?: "No se pudo abrir la carpeta seleccionada."
+            storageReady = false
+        }
+    }
+
+    fun unlockToken(password: String): Boolean {
+        return try {
+            val value = dataStore?.unlockToken(password) ?: return false
+            token = value
+            tokenUnlocked = true
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun saveToken(value: String, recoveryPassword: String) {
+        val clean = value.trim()
+        require(clean.isNotBlank()) { "Ingresa un token de AudD." }
+        val store = dataStore ?: error("Primero debes seleccionar una carpeta.")
+        store.saveToken(clean, recoveryPassword)
+        token = clean
+        tokenUnlocked = true
+        hasStoredToken = true
+    }
+
+    fun deleteStoredToken() {
+        dataStore?.deleteToken()
+        token = ""
+        hasStoredToken = false
+        tokenUnlocked = false
+    }
+
+    fun deleteAllData() {
+        dataStore?.clearAll()
+        library = emptyList()
+        deleteStoredToken()
     }
 
     fun selectListenSeconds(seconds: Int) {
@@ -68,10 +131,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val busy get() = state is UiState.Listening || state is UiState.Searching
 
-    /** Identifica con el micrófono durante [listenSeconds] segundos. */
     fun listen() {
         if (busy) return
-        if (!recognitionProvider.isConfigured()) { state = UiState.Failure("Configura las credenciales del proveedor de reconocimiento."); return }
+        if (!recognitionProvider.isConfigured()) {
+            state = UiState.Failure("Configura las credenciales del proveedor de reconocimiento.")
+            return
+        }
         viewModelScope.launch {
             try {
                 recorder.start()
@@ -100,19 +165,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             state = UiState.NotFound("Tuvimos problemas para identificar tu canción, es probable que aún no la conozcamos, intenta otra vez.")
             return
         }
-
         lookupThemes(song)
     }
 
-    /** Consulta AnimeThemes. Si falla, conserva la canción ya identificada y permite reintentar solo este paso. */
     private suspend fun lookupThemes(song: Song) {
         state = UiState.Searching("Buscando en openings y endings…")
         try {
             val themes = withContext(Dispatchers.IO) { AnimeThemesApi.findAnimeThemes(song) }
             val canonicalSong = themes.firstOrNull()?.songTitle
                 ?.takeIf { it.isNotBlank() }
-                ?.let { song.copy(title = it) }
-                ?: song
+                ?.let { song.copy(title = it) } ?: song
             if (themes.isNotEmpty()) addToLibrary(canonicalSong, themes)
             state = UiState.Result(canonicalSong, themes)
         } catch (e: Exception) {
@@ -120,13 +182,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Reintenta solo la búsqueda del animé, sin volver a grabar ni consultar AudD. */
     fun retryThemes() {
         val s = state as? UiState.ThemesUnavailable ?: return
         viewModelScope.launch { lookupThemes(s.song) }
     }
 
-    /** Guarda una entrada por cada animé/opening/ending encontrado. Evita duplicados. */
     private suspend fun addToLibrary(song: Song, themes: List<ThemeMatch>) {
         val now = System.currentTimeMillis()
         val fresh = themes.map {
@@ -134,13 +194,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val merged = (fresh + library).distinctBy { it.key }
         library = merged
-        withContext(Dispatchers.IO) { store.save(merged) }
+        withContext(Dispatchers.IO) { dataStore?.saveLibrary(merged) }
     }
 
     fun removeFromLibrary(entry: LibraryEntry) {
         val updated = library.filterNot { it.key == entry.key }
         library = updated
-        viewModelScope.launch(Dispatchers.IO) { store.save(updated) }
+        viewModelScope.launch(Dispatchers.IO) { dataStore?.saveLibrary(updated) }
     }
 
     fun reset() { state = UiState.Idle }
