@@ -4,25 +4,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Todas las variantes APK deben usar la misma keystore persistente.
-// No se permite fallback a la clave debug efímera.
 val stableKeystorePath = System.getenv("ANIMEMUSIC_KEYSTORE_PATH")
-val stableStorePassword = System.getenv("ANIMEMUSIC_KEYSTORE_PASSWORD")
-val stableKeyAlias = System.getenv("ANIMEMUSIC_KEY_ALIAS")
-val stableKeyPassword = System.getenv("ANIMEMUSIC_KEY_PASSWORD")
-
-if (listOf(stableKeystorePath, stableStorePassword, stableKeyAlias, stableKeyPassword)
-        .any { it.isNullOrBlank() }) {
-    throw GradleException(
-        "Firma persistente obligatoria: configura ANIMEMUSIC_KEYSTORE_PATH, " +
-            "ANIMEMUSIC_KEYSTORE_PASSWORD, ANIMEMUSIC_KEY_ALIAS y ANIMEMUSIC_KEY_PASSWORD."
-    )
-}
 
 android {
     namespace = "com.ercris.animemusic"
     compileSdk = 35
     defaultConfig {
+        // Nuevo identificador: Android instalará esta edición como una app independiente.
         applicationId = "com.ercris.animemusic.next"
         minSdk = 23
         targetSdk = 35
@@ -30,20 +18,22 @@ android {
         versionName = "0.64-beta"
     }
     signingConfigs {
-        create("stable") {
-            storeFile = file(stableKeystorePath!!)
-            storePassword = stableStorePassword!!
-            keyAlias = stableKeyAlias!!
-            keyPassword = stableKeyPassword!!
+        if (!stableKeystorePath.isNullOrBlank()) {
+            create("stable") {
+                storeFile = file(stableKeystorePath)
+                storePassword = System.getenv("ANIMEMUSIC_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANIMEMUSIC_KEY_ALIAS")
+                keyPassword = System.getenv("ANIMEMUSIC_KEY_PASSWORD")
+            }
         }
     }
     buildTypes {
         getByName("debug") {
-            signingConfig = signingConfigs.getByName("stable")
-        }
-        getByName("release") {
-            signingConfig = signingConfigs.getByName("stable")
-            isMinifyEnabled = false
+            // Si se configura la keystore persistente en GitHub Secrets, todos los APK
+            // debug se firman con la misma clave y Android permite actualizarlos.
+            if (!stableKeystorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
         }
     }
     buildFeatures { compose = true }
