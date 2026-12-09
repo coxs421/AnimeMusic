@@ -118,3 +118,15 @@
 - **Validación pendiente:** ejecutar CI (pruebas unitarias y assembleDebug) y probar en dispositivo: guardar token, cerrar/reabrir la app, reiniciar el dispositivo, desbloqueo manual tras pérdida de clave local y conservación de biblioteca.
 - **Estado:** ajuste de alcance aplicado en rama de la PR #30; pendiente de CI y validación del usuario. No integrado en `main`.
 - **Lección aprendida:** el desbloqueo automático entre reinicios de una instalación es distinto de la recuperación tras reinstalación; la clave del Android Keystore no debe tratarse como mecanismo de recuperación portable.
+
+## Iteración 65 — 0.65-beta
+- **Objetivo:** simplificar la recuperación del token AudD y eliminar la contraseña de recuperación, guardando el token directamente en la carpeta compartida SAF junto a `library.json`.
+- **Decisión del usuario:** adoptar almacenamiento sin contraseña. Al reinstalar, basta con volver a seleccionar la misma carpeta para recuperar el token y la biblioteca. Se prioriza la facilidad de uso considerando que el token tiene un ciclo de vida y límites de consultas definidos por AudD.
+- **Implementación:** los tokens nuevos se guardan como texto en `audd_token.txt`; no se cifran ni se solicita contraseña. La selección de carpeta SAF y la persistencia de `library.json` se mantienen.
+- **Compatibilidad/migración:** si existe el formato anterior `audd_token.enc`, la aplicación intenta descifrarlo con la clave local Android Keystore recordada. Si no está disponible, conserva el diálogo de contraseña únicamente para desbloquear ese token antiguo una vez; después lo migra a `audd_token.txt` y elimina el archivo cifrado. Los tokens nuevos nunca requieren contraseña.
+- **Privacidad:** se informa al usuario que cualquier aplicación con acceso a la carpeta compartida podría leer el token. No se almacena la contraseña ni se mantiene el cifrado para tokens nuevos.
+- **Alcance excluido:** no se modifican AudD como proveedor, reconocimiento acústico, AnimeThemes, captura, biblioteca, resultados ni navegación.
+- **Versionado:** `versionCode = 65`, `versionName = 0.65-beta`.
+- **Validación:** pendiente de CI y prueba del usuario en dispositivo. Verificar token nuevo, cierre/reapertura, reinstalación seleccionando la misma carpeta, persistencia de biblioteca, migración de token legado y renovación del token vencido.
+- **Estado:** implementado en rama independiente `fix/plaintext-token-recovery`; pendiente de CI y revisión. El usuario realizará personalmente el merge.
+- **Lección aprendida:** la recuperación de credenciales debe ser proporcional al riesgo y al ciclo de vida del servicio; una contraseña que el usuario debe recordar puede convertirse en un punto de fallo para una credencial temporal.
