@@ -72,6 +72,7 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 private val AnimeColors = darkColorScheme(
     primary = Cyan,
@@ -105,10 +106,38 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@Composable
+private fun SplashScreen() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(R.drawable.sscreen),
+            contentDescription = "Presentación de Anime Music",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
 // ───────────────────────── Navegación y permisos ─────────────────────────
 
 @Composable
 private fun App(vm: MainViewModel) {
+    var showSplash by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(3_000)
+        showSplash = false
+    }
+
+    if (showSplash) {
+        SplashScreen()
+        return
+    }
+
     val ctx = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var showToken by remember { mutableStateOf(false) }
