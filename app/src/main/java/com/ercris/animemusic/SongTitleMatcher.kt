@@ -75,6 +75,19 @@ internal object SongTitleMatcher {
         return if (similarity >= 0.80) 1 else null
     }
 
+    /**
+     * Excepción controlada: solo acepta título normalizado exacto cuando AnimeThemes
+     * no entrega ningún crédito de artista. No permite similitud ni sufijos normalizados.
+     */
+    fun isExactTitleWithoutArtist(
+        requestedTitle: String,
+        candidateTitle: String,
+        candidateArtists: List<String>
+    ): Boolean =
+        candidateArtists.isEmpty() &&
+            normalize(requestedTitle).isNotBlank() &&
+            normalize(requestedTitle) == normalize(candidateTitle)
+
     // Variantes de romanización observadas en los créditos de este tema:
     // AudD: KISIDA KYODAN & THE AKEBOSI ROCKETS
     // AnimeThemes: Kishida Kyoudan & The Akeboshi Rockets
