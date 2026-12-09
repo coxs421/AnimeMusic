@@ -140,9 +140,7 @@ object AnimeThemesApi {
                 val score = maxOf(romajiScore, nativeScore)
                 if (score == 0) null else Triple(item, score, if (romajiScore >= nativeScore) romaji else native)
             }
-            val bestScore = scoredSongs.maxOfOrNull { it.second } ?: return emptyList()
-            val bestCandidates = scoredSongs.filter { it.second == bestScore }
-            val withArtist = bestCandidates.filter { candidate ->
+            val withArtist = scoredSongs.filter { candidate ->
                 val performances = candidate.first.optJSONArray("performances")
                 val artists = (0 until (performances?.length() ?: 0)).mapNotNull { p ->
                     performances?.optJSONObject(p)?.optJSONObject("artist")
@@ -150,7 +148,7 @@ object AnimeThemesApi {
                 }
                 SongTitleMatcher.artistMatches(song.artist, artists)
             }
-            val withoutArtistExact = bestCandidates.filter { candidate ->
+            val withoutArtistExact = scoredSongs.filter { candidate ->
                 val performances = candidate.first.optJSONArray("performances")
                 val artists = (0 until (performances?.length() ?: 0)).mapNotNull { p ->
                     performances?.optJSONObject(p)?.optJSONObject("artist")
@@ -158,9 +156,14 @@ object AnimeThemesApi {
                 }
                 SongTitleMatcher.isExactTitleWithoutArtist(song.title, candidate.third, artists)
             }
-            // Priorizar siempre créditos compatibles. Solo si no existe ninguno se toma
-            // la primera entrada sin artista cuyo título normalizado sea exactamente igual.
-            val chosen = if (withArtist.isNotEmpty()) withArtist else withoutArtistExact.take(1)
+            // Priorizar cualquier candidato con créditos compatibles. Solo si no existe
+            // se toma la primera entrada sin artista cuyo título normalizado sea exacto.
+            val chosen = if (withArtist.isNotEmpty()) {
+                val bestArtistScore = withArtist.maxOf { it.second }
+                withArtist.filter { it.second == bestArtistScore }
+            } else {
+                withoutArtistExact.take(1)
+            }
 
             return chosen.flatMap { (item, _, matchedTitle) ->
                 val performances = item.optJSONArray("performances")
@@ -222,23 +225,26 @@ object AnimeThemesApi {
                     ?: if (SongTitleMatcher.isExactTitleWithoutArtist(song.title, title, artists)) 3 else 0
                 if (score == 0) null else Triple(item, score, title)
             }
-            val bestScore = scoredSongs.maxOfOrNull { it.second } ?: return emptyList()
-            val bestCandidates = scoredSongs.filter { it.second == bestScore }
-            val withArtist = bestCandidates.filter { candidate ->
+            val withArtist = scoredSongs.filter { candidate ->
                 val artistsJson = candidate.first.optJSONArray("artists")
                 val artists = (0 until (artistsJson?.length() ?: 0)).mapNotNull { i ->
                     artistsJson?.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }
                 }
                 SongTitleMatcher.artistMatches(song.artist, artists)
             }
-            val withoutArtistExact = bestCandidates.filter { candidate ->
+            val withoutArtistExact = scoredSongs.filter { candidate ->
                 val artistsJson = candidate.first.optJSONArray("artists")
                 val artists = (0 until (artistsJson?.length() ?: 0)).mapNotNull { i ->
                     artistsJson?.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }
                 }
                 SongTitleMatcher.isExactTitleWithoutArtist(song.title, candidate.third, artists)
             }
-            val chosen = if (withArtist.isNotEmpty()) withArtist else withoutArtistExact.take(1)
+            val chosen = if (withArtist.isNotEmpty()) {
+                val bestArtistScore = withArtist.maxOf { it.second }
+                withArtist.filter { it.second == bestArtistScore }
+            } else {
+                withoutArtistExact.take(1)
+            }
 
             return chosen.flatMap { (s, _, matchedTitle) ->
                 val artistsJson = s.optJSONArray("artists")
