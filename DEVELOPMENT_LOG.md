@@ -77,3 +77,15 @@
 - **Validación:** pendiente de CI, inspección del APK y pruebas del usuario en dispositivo (selección de carpeta, persistencia, desbloqueo, restauración tras reinstalación y borrado).
 - **Estado:** implementado en rama independiente `feature/persistent-user-storage`; no integrado en `main`. El merge queda a cargo del usuario.
 - **Lecciones aprendidas:** los permisos SAF se deben volver a conceder después de reinstalar; una credencial cifrada persistente necesita un secreto de recuperación externo a Android Keystore si debe sobrevivir a la desinstalación. La firma estable del APK es independiente de la persistencia de los datos.
+
+
+## Iteración 63 — 0.63-beta
+- **Objetivo:** incorporar una pantalla de presentación visual al iniciar Anime Music.
+- **Imagen:** reutilizar exactamente la imagen Splash_Screen/SScreen.jpg aportada en la rama agrega-splash-screen, copiándola como recurso Android app/src/main/res/drawable-nodpi/sscreen.jpg.
+- **Comportamiento:** mostrar la imagen a pantalla completa durante 3 segundos en cada inicio en frío y después continuar con el flujo habitual de la aplicación.
+- **Implementación:** pantalla Compose independiente, temporizada con LaunchedEffect y delay(3_000). La inicialización de datos y el flujo existente permanecen sin cambios funcionales; los diálogos de selección de carpeta/token aparecen después de la presentación.
+- **Alcance excluido:** no se modifica reconocimiento AudD, asociación AnimeThemes, captura, biblioteca, almacenamiento persistente ni navegación.
+- **Versionado:** versionCode = 63, versionName = 0.63-beta.
+- **Pruebas:** pendiente de Android CI, generación del APK y prueba del usuario en dispositivo. Verificar duración percibida de 3 segundos, visualización completa en distintas relaciones de aspecto y aparición posterior del selector SAF/bienvenida/desbloqueo según corresponda.
+- **Estado:** implementado en rama independiente; pendiente de CI y revisión del usuario. El usuario realizará personalmente el merge.
+- **Lección aprendida:** la imagen de presentación se mantiene como recurso local empaquetado para no depender de red durante el arranque.
