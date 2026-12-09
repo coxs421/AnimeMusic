@@ -115,6 +115,7 @@ private fun App(vm: MainViewModel) {
     var showWelcome by remember { mutableStateOf(false) }
     var showUnlock by remember { mutableStateOf(false) }
     var showDeleteAll by remember { mutableStateOf(false) }
+    var showResetToken by remember { mutableStateOf(false) }
     var unlockError by remember { mutableStateOf<String?>(null) }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -199,7 +200,8 @@ private fun App(vm: MainViewModel) {
                     val ok = vm.unlockToken(password)
                     unlockError = if (ok) null else "Contraseña incorrecta o archivo dañado."
                     if (ok) showUnlock = false
-                }
+                },
+                onForgotPassword = { showResetToken = true }
             )
         }
 
@@ -221,6 +223,17 @@ private fun App(vm: MainViewModel) {
                         .onFailure { unlockError = it.message ?: "No se pudo guardar el token." }
                 },
                 onDismiss = { showToken = false }
+            )
+        }
+        if (showResetToken) {
+            ResetTokenDialog(
+                onConfirm = {
+                    vm.deleteStoredToken()
+                    showResetToken = false
+                    showUnlock = false
+                    showWelcome = true
+                },
+                onDismiss = { showResetToken = false }
             )
         }
         if (showDeleteAll) {
@@ -265,7 +278,11 @@ private fun StorageAccessDialog(error: String?, onChoose: () -> Unit) {
 }
 
 @Composable
-private fun UnlockTokenDialog(error: String?, onUnlock: (String) -> Unit) {
+private fun UnlockTokenDialog(
+    error: String?,
+    onUnlock: (String) -> Unit,
+    onForgotPassword: () -> Unit
+) {
     var password by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = {},
@@ -288,11 +305,33 @@ private fun UnlockTokenDialog(error: String?, onUnlock: (String) -> Unit) {
             }
         },
         confirmButton = {
-            Button(onClick = { onUnlock(password) }, enabled = password.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Bg)) {
-                Text("Desbloquear")
+            Column(horizontalAlignment = Alignment.End) {
+                Button(onClick = { onUnlock(password) }, enabled = password.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Bg)) {
+                    Text("Desbloquear")
+                }
+                TextButton(onClick = onForgotPassword) {
+                    Text("No recuerdo la contraseña", color = Color(0xFFFF8298))
+                }
             }
         }
+    )
+}
+
+@Composable
+private fun ResetTokenDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = PanelLight,
+        title = { Text("Restablecer token", color = Color(0xFFFF8298), fontWeight = FontWeight.Bold) },
+        text = {
+            Text(
+                "Se eliminará únicamente el token cifrado. La biblioteca se conservará. Después podrás ingresar un nuevo token de AudD y crear otra contraseña de recuperación.",
+                color = Muted
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Eliminar token", color = Color(0xFFFF8298)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Cyan) } }
     )
 }
 
