@@ -68,8 +68,10 @@ Los archivos de la carpeta SAF (biblioteca y token cifrado) no son datos privado
 - Si se pierde el JKS o alguna contraseña, no será posible firmar actualizaciones compatibles con las instalaciones existentes.
 - Nunca regeneres una keystore para sustituir la anterior.
 
-## 6. Límite de la contraseña AudD tras reinstalar
+## 6. Almacenamiento del token AudD
 
-La app cifra la clave de acceso local mediante Android Keystore para evitar pedir la contraseña después de cerrar y abrir Anime Music o reiniciar el teléfono.
+Desde 0.65-beta, los tokens nuevos se guardan sin contraseña en el archivo `audd_token.txt`, dentro de la carpeta compartida SAF seleccionada por el usuario y junto a `library.json`. Después de reinstalar, basta con volver a conceder acceso a esa misma carpeta para recuperar ambos datos.
 
-Android puede eliminar la clave de Android Keystore cuando se desinstala la aplicación. Por eso, después de reinstalar, la app puede necesitar nuevamente la contraseña de recuperación, aunque el archivo `audd_token.enc` siga en la carpeta compartida. No se guarda la contraseña en texto plano ni una clave reutilizable junto al archivo compartido, porque eso anularía la protección del cifrado.
+**Importante:** el token queda en texto legible dentro de la carpeta. Cualquier aplicación o persona con acceso de lectura a esa carpeta podría obtenerlo. Esta decisión prioriza la recuperación sencilla frente al cifrado con contraseña.
+
+Los tokens cifrados creados en versiones anteriores (`audd_token.enc`) se migran al nuevo formato cuando Android Keystore todavía permite el desbloqueo automático. Si no, se solicitará la contraseña antigua una única vez para completar la migración.
