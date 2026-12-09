@@ -4,6 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val stableKeystorePath = System.getenv("ANIMEMUSIC_KEYSTORE_PATH")
+
 android {
     namespace = "com.ercris.animemusic"
     compileSdk = 35
@@ -14,6 +16,25 @@ android {
         targetSdk = 35
         versionCode = 62
         versionName = "0.62-beta"
+    }
+    signingConfigs {
+        if (!stableKeystorePath.isNullOrBlank()) {
+            create("stable") {
+                storeFile = file(stableKeystorePath)
+                storePassword = System.getenv("ANIMEMUSIC_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANIMEMUSIC_KEY_ALIAS")
+                keyPassword = System.getenv("ANIMEMUSIC_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("debug") {
+            // Si se configura la keystore persistente en GitHub Secrets, todos los APK
+            // debug se firman con la misma clave y Android permite actualizarlos.
+            if (!stableKeystorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("stable")
+            }
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
