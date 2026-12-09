@@ -47,6 +47,17 @@
 - **Interfaz:** se agrega una advertencia en el resultado: “Coincidencia con información incompleta”. Se informa que AnimeThemes no contiene el artista y que se muestra el artista identificado por AudD.
 - **Alcance excluido:** no se cambia AudD, la captura de audio, los enlaces de streaming, la biblioteca ni la navegación.
 - **Pruebas añadidas:** seis pruebas unitarias para título exacto sin artista, normalización Unicode/case/puntuación, título distinto, artista acreditado diferente, sufijo de versión y conservación del rechazo del comparador normal cuando falta artista. La prueba de integración real contra AnimeThemes y el caso Wind — Akeboshi — Naruto siguen pendientes.
-- **Validación CI y dispositivo:** pendiente.
-- **Estado:** implementado en rama `fix/missing-animethemes-artist-fallback`; no integrado en `main`.
+- **Validación en dispositivo:** el usuario confirmó que la versión funciona correctamente.
+- **Integración:** PR #25 fusionada en `main` (merge commit `ccf35fa2c5b7b3144898c66cab69a9afd15cf250`).
 - **Lección aprendida:** la ausencia de metadatos puede tratarse como una excepción acotada, pero nunca debe equipararse a una coincidencia de artista ni permitir aproximaciones por título.
+
+
+## Iteración 61 — 0.61-beta
+- **Objetivo:** incorporar una bienvenida inicial que explique el requisito del token de AudD y facilite su configuración.
+- **Interfaz:** al iniciar sin token guardado, se muestra un diálogo con dos acciones: **«Ya lo Tengo»** cierra la bienvenida y abre el formulario existente para ingresar el token; **«Solicitar»** abre el panel oficial de AudD en el navegador.
+- **Persistencia:** el diálogo de bienvenida se muestra únicamente mientras no exista un token guardado. Al guardar el token, no vuelve a aparecer en los siguientes inicios. Si el usuario abre el panel de AudD y regresa sin token, la bienvenida permanece disponible.
+- **Seguridad y alcance:** se conserva el almacenamiento local del token en el dispositivo. No se modifica la autenticación, el proveedor AudD, la captura, AnimeThemes, la biblioteca ni el flujo de reconocimiento.
+- **Versionado:** `versionCode = 61`, `versionName = 0.61-beta`.
+- **Validación:** pendiente de CI, compilación APK y prueba en dispositivo.
+- **Estado:** implementado en rama `feature/audd-welcome-popup`; pendiente de revisión y aprobación del usuario.
+- **Lección aprendida:** los requisitos de configuración de un proveedor externo deben explicarse antes de la primera identificación y ofrecer un acceso directo a su portal oficial.
