@@ -6,7 +6,8 @@ import java.util.Locale
 /**
  * Comparación conservadora de títulos AudD/AnimeThemes.
  * 3 = título exacto; 2 = título base sin etiqueta de versión;
- * 1 = similitud por palabras. Todos los niveles requieren artista acreditado.
+ * 1 = similitud por palabras. Este comparador siempre exige artista acreditado;
+ * la excepción de título exacto sin artista se evalúa por separado.
  */
 internal object SongTitleMatcher {
     private val versionTag = Regex(
