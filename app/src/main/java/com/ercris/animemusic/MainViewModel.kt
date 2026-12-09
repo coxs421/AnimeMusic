@@ -110,12 +110,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         hasStoredToken = true
     }
 
-    fun deleteAllData() {
-        dataStore?.clearAll()
-        library = emptyList()
+    fun deleteStoredToken() {
+        dataStore?.deleteToken()
         token = ""
         hasStoredToken = false
         tokenUnlocked = false
+    }
+
+    fun deleteAllData() {
+        dataStore?.clearAll()
+        library = emptyList()
+        deleteStoredToken()
     }
 
     fun selectListenSeconds(seconds: Int) {
