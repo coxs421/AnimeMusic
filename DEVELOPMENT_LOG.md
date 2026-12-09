@@ -46,7 +46,7 @@
 - **Corrección:** se habilita una excepción únicamente si AnimeThemes no devuelve ningún artista y el título normalizado coincide exactamente. Si existe cualquier artista acreditado, se mantiene la validación estricta contra AudD. Se priorizan coincidencias con artista y, solo si no hay ninguna, se toma la primera entrada sin artista con título exacto.
 - **Interfaz:** se agrega una advertencia en el resultado: “Coincidencia con información incompleta”. Se informa que AnimeThemes no contiene el artista y que se muestra el artista identificado por AudD.
 - **Alcance excluido:** no se cambia AudD, la captura de audio, los enlaces de streaming, la biblioteca ni la navegación.
-- **Pruebas:** agregar/ejecutar pruebas para título exacto sin artista, título distinto sin artista y artista presente pero diferente; validar también el caso Wind — Akeboshi — Naruto.
+- **Pruebas añadidas:** seis pruebas unitarias para título exacto sin artista, normalización Unicode/case/puntuación, título distinto, artista acreditado diferente, sufijo de versión y conservación del rechazo del comparador normal cuando falta artista. La prueba de integración real contra AnimeThemes y el caso Wind — Akeboshi — Naruto siguen pendientes.
 - **Validación CI y dispositivo:** pendiente.
 - **Estado:** implementado en rama `fix/missing-animethemes-artist-fallback`; no integrado en `main`.
 - **Lección aprendida:** la ausencia de metadatos puede tratarse como una excepción acotada, pero nunca debe equipararse a una coincidencia de artista ni permitir aproximaciones por título.
