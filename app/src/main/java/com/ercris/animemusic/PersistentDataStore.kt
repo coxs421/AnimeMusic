@@ -2,27 +2,20 @@ package com.ercris.animemusic
 
 import android.content.Context
 import android.net.Uri
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.documentfile.provider.DocumentFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.KeyStore
-import java.security.SecureRandom
 import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
-import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Persistencia en una carpeta compartida elegida mediante SAF.
- * El token se cifra con AES-GCM y una clave derivada de la contraseña de recuperación.
- * Tras el primer desbloqueo, la clave derivada se protege con Android Keystore para
- * permitir el desbloqueo automático en los siguientes inicios de esta instalación.
+ * Persistencia en una carpeta compartida SAF.
+ * Los tokens nuevos se guardan en texto para recuperarlos tras reinstalar.
+ * Los tokens cifrados de versiones anteriores se migran al nuevo formato.
  */
 class PersistentDataStore(private val context: Context, treeUri: Uri) {
     private val root = DocumentFile.fromTreeUri(context, treeUri)
@@ -34,28 +27,55 @@ class PersistentDataStore(private val context: Context, treeUri: Uri) {
         return if (create) root.createFile(mime, name) else null
     }
 
-    fun hasToken(): Boolean = file("audd_token.enc", "application/octet-stream")?.exists() == true
+    private fun plainTokenFile(create: Boolean = false) = file(PLAIN_TOKEN_FILE, "text/plain", create)
+    private fun legacyTokenFile() = file(LEGACY_TOKEN_FILE, "application/octet-stream")
 
-    private fun deriveKey(password: String, salt: ByteArray): ByteArray {
-        val spec = PBEKeySpec(password.toCharArray(), salt, 150_000, 256)
-        return try {
-            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                .generateSecret(spec).encoded
-        } finally {
-            spec.clearPassword()
+    fun hasToken(): Boolean =
+        plainTokenFile()?.exists() == true || legacyTokenFile()?.exists() == true
+
+    /** Devuelve el token compartido o migra el formato cifrado antiguo si la clave local existe. */
+    fun loadToken(): String? {
+        val plain = plainTokenFile()
+        if (plain?.exists() == true) {
+            return context.contentResolver.openInputStream(plain.uri)?.bufferedReader()?.use {
+                it.readText().trim()
+            }?.takeIf { it.isNotBlank() }
         }
+        if (legacyTokenFile()?.exists() != true) return null
+        val restored = unlockTokenAutomatically() ?: return null
+        saveToken(restored)
+        return restored
     }
 
-    private fun readTokenFile(): JSONObject {
-        val target = file("audd_token.enc", "application/octet-stream")
-            ?: throw IllegalStateException("No existe un token guardado.")
+    fun saveToken(token: String) {
+        val clean = token.trim()
+        require(clean.isNotBlank()) { "Ingresa un token de AudD." }
+        val target = plainTokenFile(create = true) ?: error("No se pudo crear el archivo del token.")
+        context.contentResolver.openOutputStream(target.uri, "wt")!!.use {
+            it.write(clean.toByteArray(Charsets.UTF_8))
+        }
+        legacyTokenFile()?.delete()
+        clearRememberedKey()
+    }
+
+    private fun readLegacyTokenFile(): JSONObject {
+        val target = legacyTokenFile() ?: throw IllegalStateException("No existe un token antiguo guardado.")
         return context.contentResolver.openInputStream(target.uri)!!.bufferedReader().use {
             JSONObject(it.readText())
         }
     }
 
-    private fun decryptToken(keyBytes: ByteArray): String {
-        val json = readTokenFile()
+    private fun deriveLegacyKey(password: String, salt: ByteArray): ByteArray {
+        val spec = javax.crypto.spec.PBEKeySpec(password.toCharArray(), salt, 150_000, 256)
+        return try {
+            javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    private fun decryptLegacyToken(keyBytes: ByteArray): String {
+        val json = readLegacyTokenFile()
         val iv = Base64.decode(json.getString("iv"), Base64.NO_WRAP)
         val encrypted = Base64.decode(json.getString("ciphertext"), Base64.NO_WRAP)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -63,101 +83,35 @@ class PersistentDataStore(private val context: Context, treeUri: Uri) {
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
 
-    private fun deviceWrappingKey(): SecretKey {
+    private fun deviceWrappingKey(): SecretKey? {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (keyStore.getKey(DEVICE_KEY_ALIAS, null) as? SecretKey)?.let { return it }
-
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                DEVICE_KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setRandomizedEncryptionRequired(true)
-                .build()
-        )
-        return generator.generateKey()
+        return keyStore.getKey(DEVICE_KEY_ALIAS, null) as? SecretKey
     }
 
-    /** Guarda únicamente una copia cifrada de la clave derivada; nunca la contraseña. */
-    private fun rememberKeyOnThisInstallation(keyBytes: ByteArray) {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, deviceWrappingKey())
-        val wrappedKey = cipher.doFinal(keyBytes)
-        devicePrefs.edit()
-            .putString(PREF_WRAPPED_KEY, Base64.encodeToString(wrappedKey, Base64.NO_WRAP))
-            .putString(PREF_WRAPPED_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .apply()
-    }
-
-    /**
-     * Devuelve el token si la clave local de Android Keystore sigue disponible.
-     * Tras desinstalar la app, Android puede eliminar esa clave y se solicitará
-     * nuevamente la contraseña de recuperación.
-     */
+    /** Compatibilidad con tokens cifrados en versiones anteriores: usa la clave local recordada. */
     fun unlockTokenAutomatically(): String? {
         val wrapped = devicePrefs.getString(PREF_WRAPPED_KEY, null) ?: return null
         val ivText = devicePrefs.getString(PREF_WRAPPED_IV, null) ?: return null
         return try {
-            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            val wrappingKey = keyStore.getKey(DEVICE_KEY_ALIAS, null) as? SecretKey
-                ?: throw IllegalStateException("La clave local ya no está disponible.")
+            val wrappingKey = deviceWrappingKey() ?: return null
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(
-                Cipher.DECRYPT_MODE,
-                wrappingKey,
-                GCMParameterSpec(128, Base64.decode(ivText, Base64.NO_WRAP))
-            )
+            cipher.init(Cipher.DECRYPT_MODE, wrappingKey,
+                GCMParameterSpec(128, Base64.decode(ivText, Base64.NO_WRAP)))
             val keyBytes = cipher.doFinal(Base64.decode(wrapped, Base64.NO_WRAP))
-            try {
-                decryptToken(keyBytes)
-            } finally {
-                keyBytes.fill(0)
-            }
+            try { decryptLegacyToken(keyBytes) } finally { keyBytes.fill(0) }
         } catch (_: Exception) {
-            clearRememberedKey()
             null
         }
     }
 
-    fun saveToken(token: String, password: String) {
-        require(password.length >= 8) { "La contraseña de recuperación debe tener al menos 8 caracteres." }
-        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
-        val keyBytes = deriveKey(password, salt)
-        try {
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBytes, "AES"), GCMParameterSpec(128, iv))
-            val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
-            val json = JSONObject().put("version", 1)
-                .put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-                .put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
-                .put("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
-            val target = file("audd_token.enc", "application/octet-stream", true)
-                ?: error("No se pudo crear el archivo del token.")
-            context.contentResolver.openOutputStream(target.uri, "wt")!!.use {
-                it.write(json.toString().toByteArray())
-            }
-            runCatching { rememberKeyOnThisInstallation(keyBytes) }
-        } finally {
-            keyBytes.fill(0)
-        }
-    }
-
+    /** Desbloquea un token legado y lo migra inmediatamente al formato sin contraseña. */
     fun unlockToken(password: String): String {
-        val json = readTokenFile()
+        val json = readLegacyTokenFile()
         val salt = Base64.decode(json.getString("salt"), Base64.NO_WRAP)
-        val keyBytes = deriveKey(password, salt)
-        return try {
-            val value = decryptToken(keyBytes)
-            // Si el descifrado tuvo éxito, recordar la clave solo en esta instalación.
-            runCatching { rememberKeyOnThisInstallation(keyBytes) }
-            value
-        } finally {
-            keyBytes.fill(0)
-        }
+        val keyBytes = deriveLegacyKey(password, salt)
+        val restored = try { decryptLegacyToken(keyBytes) } finally { keyBytes.fill(0) }
+        saveToken(restored)
+        return restored
     }
 
     private fun clearRememberedKey() {
@@ -198,11 +152,14 @@ class PersistentDataStore(private val context: Context, treeUri: Uri) {
         }
         val target = file("library.json", "application/json", true)
             ?: error("No se pudo crear el archivo de biblioteca.")
-        context.contentResolver.openOutputStream(target.uri, "wt")!!.use { it.write(arr.toString().toByteArray()) }
+        context.contentResolver.openOutputStream(target.uri, "wt")!!.use {
+            it.write(arr.toString().toByteArray())
+        }
     }
 
     fun deleteToken() {
-        file("audd_token.enc", "application/octet-stream")?.delete()
+        plainTokenFile()?.delete()
+        legacyTokenFile()?.delete()
         clearRememberedKey()
     }
 
@@ -212,6 +169,8 @@ class PersistentDataStore(private val context: Context, treeUri: Uri) {
     }
 
     private companion object {
+        const val PLAIN_TOKEN_FILE = "audd_token.txt"
+        const val LEGACY_TOKEN_FILE = "audd_token.enc"
         const val DEVICE_KEY_ALIAS = "animemusic_audd_token_wrap_v1"
         const val PREF_WRAPPED_KEY = "wrapped_token_key"
         const val PREF_WRAPPED_IV = "wrapped_token_key_iv"
