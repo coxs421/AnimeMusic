@@ -14,8 +14,8 @@ android {
         applicationId = "com.ercris.animemusic.next"
         minSdk = 23
         targetSdk = 35
-        versionCode = 64
-        versionName = "0.64-beta"
+        versionCode = 65
+        versionName = "0.65-beta"
     }
     signingConfigs {
         if (!stableKeystorePath.isNullOrBlank()) {
