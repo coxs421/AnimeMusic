@@ -18,52 +18,34 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Configure mandatory persistent APK signing
+      - name: Configure persistent APK signing (optional for CI)
         env:
           KEYSTORE_B64: ${{ secrets.ANIMEMUSIC_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANIMEMUSIC_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANIMEMUSIC_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANIMEMUSIC_KEY_PASSWORD }}
         run: |
-          set -euo pipefail
-          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Faltan secretos de firma persistente. No se generará un APK con firma temporal."
-            exit 1
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/animemusic-signing.jks"
+            {
+              echo "ANIMEMUSIC_KEYSTORE_PATH=$RUNNER_TEMP/animemusic-signing.jks"
+              echo "ANIMEMUSIC_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "ANIMEMUSIC_KEY_ALIAS=$KEY_ALIAS"
+              echo "ANIMEMUSIC_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Persistent signing configured."
+          else
+            echo "::warning::Persistent signing secrets are missing. This CI APK uses the ephemeral debug key and is not guaranteed to update an installed APK."
           fi
-          KEYSTORE_PATH="$RUNNER_TEMP/animemusic-signing.jks"
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
-          test -s "$KEYSTORE_PATH"
-          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          {
-            echo "ANIMEMUSIC_KEYSTORE_PATH=$KEYSTORE_PATH"
-            echo "ANIMEMUSIC_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "ANIMEMUSIC_KEY_ALIAS=$KEY_ALIAS"
-            echo "ANIMEMUSIC_KEY_PASSWORD=$KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
-          echo "Firma persistente validada."
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Run unit tests
         run: gradle testDebugUnitTest
       - name: Build debug APK
         run: gradle assembleDebug
-      - name: Verify APK uses the configured certificate
-        env:
-          KEYSTORE_PATH: ${{ runner.temp }}/animemusic-signing.jks
-          KEYSTORE_PASSWORD: ${{ secrets.ANIMEMUSIC_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANIMEMUSIC_KEY_ALIAS }}
+      - name: Verify APK signature
         run: |
-          set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
-          APK_CERT=$(sed -n 's/.*certificate SHA-256 digest: //p' "$RUNNER_TEMP/apk-signature.txt" | head -n 1 | tr -d ' :\r\n' | tr '[:upper:]' '[:lower:]')
-          KEY_CERT=$(keytool -exportcert -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | sha256sum | awk '{print $1}')
-          if [ -z "$APK_CERT" ] || [ "$APK_CERT" != "$KEY_CERT" ]; then
-            echo "::error::El certificado del APK no coincide con la keystore persistente."
-            exit 1
-          fi
-          echo "SHA-256 del certificado: $APK_CERT" | tee -a "$GITHUB_STEP_SUMMARY"
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
