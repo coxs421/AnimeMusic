@@ -77,13 +77,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         legacy
                     } else loaded
                     library = finalList
+                    val restoredToken = withContext(Dispatchers.IO) { store.loadToken() }
                     hasStoredToken = withContext(Dispatchers.IO) { store.hasToken() }
-                    if (hasStoredToken) {
-                        val restoredToken = withContext(Dispatchers.IO) { store.unlockTokenAutomatically() }
-                        if (!restoredToken.isNullOrBlank()) {
-                            token = restoredToken
-                            tokenUnlocked = true
-                        }
+                    if (!restoredToken.isNullOrBlank()) {
+                        token = restoredToken
+                        tokenUnlocked = true
                     }
                     storageReady = true
                     storageError = null
@@ -109,11 +107,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun saveToken(value: String, recoveryPassword: String) {
+    fun saveToken(value: String) {
         val clean = value.trim()
         require(clean.isNotBlank()) { "Ingresa un token de AudD." }
         val store = dataStore ?: error("Primero debes seleccionar una carpeta.")
-        store.saveToken(clean, recoveryPassword)
+        store.saveToken(clean)
         token = clean
         tokenUnlocked = true
         hasStoredToken = true
