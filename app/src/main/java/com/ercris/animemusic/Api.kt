@@ -14,7 +14,8 @@ data class ThemeMatch(
     val sequence: Int?,
     val slug: String,
     val thumbnail: String?,
-    val songTitle: String? = null
+    val songTitle: String? = null,
+    val artistFallback: Boolean = false
 )
 
 data class Song(val title: String, val artist: String, val album: String?)
@@ -133,13 +134,13 @@ object AnimeThemesApi {
                         ?.optJSONObject("name")?.optString("main")?.takeIf { it.isNotBlank() }
                 }
                 val romajiScore = SongTitleMatcher.matchScore(song.title, song.artist, romaji, artists)
+                    ?: if (SongTitleMatcher.isExactTitleWithoutArtist(song.title, romaji, artists)) 3 else 0
                 val nativeScore = SongTitleMatcher.matchScore(song.title, song.artist, native, artists)
-                val score = maxOf(romajiScore ?: 0, nativeScore ?: 0)
-                if (score == 0) null else Triple(item, score, if ((romajiScore ?: 0) >= (nativeScore ?: 0)) romaji else native)
+                    ?: if (SongTitleMatcher.isExactTitleWithoutArtist(song.title, native, artists)) 3 else 0
+                val score = maxOf(romajiScore, nativeScore)
+                if (score == 0) null else Triple(item, score, if (romajiScore >= nativeScore) romaji else native)
             }
-            val bestScore = scoredSongs.maxOfOrNull { it.second } ?: return emptyList()
-            val bestCandidates = scoredSongs.filter { it.second == bestScore }
-            val withArtist = bestCandidates.filter { candidate ->
+            val withArtist = scoredSongs.filter { candidate ->
                 val performances = candidate.first.optJSONArray("performances")
                 val artists = (0 until (performances?.length() ?: 0)).mapNotNull { p ->
                     performances?.optJSONObject(p)?.optJSONObject("artist")
@@ -147,9 +148,29 @@ object AnimeThemesApi {
                 }
                 SongTitleMatcher.artistMatches(song.artist, artists)
             }
-            val chosen = withArtist
+            val withoutArtistExact = scoredSongs.filter { candidate ->
+                val performances = candidate.first.optJSONArray("performances")
+                val artists = (0 until (performances?.length() ?: 0)).mapNotNull { p ->
+                    performances?.optJSONObject(p)?.optJSONObject("artist")
+                        ?.optJSONObject("name")?.optString("main")?.takeIf { it.isNotBlank() }
+                }
+                SongTitleMatcher.isExactTitleWithoutArtist(song.title, candidate.third, artists)
+            }
+            // Priorizar cualquier candidato con créditos compatibles. Solo si no existe
+            // se toma la primera entrada sin artista cuyo título normalizado sea exacto.
+            val chosen = if (withArtist.isNotEmpty()) {
+                val bestArtistScore = withArtist.maxOf { it.second }
+                withArtist.filter { it.second == bestArtistScore }
+            } else {
+                withoutArtistExact.take(1)
+            }
 
             return chosen.flatMap { (item, _, matchedTitle) ->
+                val performances = item.optJSONArray("performances")
+                val hasArtist = (0 until (performances?.length() ?: 0)).any { p ->
+                    !performances?.optJSONObject(p)?.optJSONObject("artist")
+                        ?.optJSONObject("name")?.optString("main").isNullOrBlank()
+                }
                 val themes = item.optJSONArray("animethemes") ?: return@flatMap emptyList()
                 (0 until themes.length()).mapNotNull { index ->
                     val theme = themes.optJSONObject(index) ?: return@mapNotNull null
@@ -162,7 +183,8 @@ object AnimeThemesApi {
                         sequence = if (theme.isNull("sequence")) null else theme.optInt("sequence"),
                         slug = theme.optString("slug"),
                         thumbnail = pickThumbnail(anime),
-                        songTitle = matchedTitle.ifBlank { song.title }
+                        songTitle = matchedTitle.ifBlank { song.title },
+                        artistFallback = !hasArtist
                     )
                 }
             }.distinct()
@@ -199,21 +221,36 @@ object AnimeThemesApi {
                 val artists = (0 until (artistsJson?.length() ?: 0)).mapNotNull { i ->
                     artistsJson?.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }
                 }
-                val score = SongTitleMatcher.matchScore(song.title, song.artist, title, artists) ?: 0
+                val score = SongTitleMatcher.matchScore(song.title, song.artist, title, artists)
+                    ?: if (SongTitleMatcher.isExactTitleWithoutArtist(song.title, title, artists)) 3 else 0
                 if (score == 0) null else Triple(item, score, title)
             }
-            val bestScore = scoredSongs.maxOfOrNull { it.second } ?: return emptyList()
-            val bestCandidates = scoredSongs.filter { it.second == bestScore }
-            val withArtist = bestCandidates.filter { candidate ->
+            val withArtist = scoredSongs.filter { candidate ->
                 val artistsJson = candidate.first.optJSONArray("artists")
                 val artists = (0 until (artistsJson?.length() ?: 0)).mapNotNull { i ->
                     artistsJson?.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }
                 }
                 SongTitleMatcher.artistMatches(song.artist, artists)
             }
-            val chosen = withArtist
+            val withoutArtistExact = scoredSongs.filter { candidate ->
+                val artistsJson = candidate.first.optJSONArray("artists")
+                val artists = (0 until (artistsJson?.length() ?: 0)).mapNotNull { i ->
+                    artistsJson?.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }
+                }
+                SongTitleMatcher.isExactTitleWithoutArtist(song.title, candidate.third, artists)
+            }
+            val chosen = if (withArtist.isNotEmpty()) {
+                val bestArtistScore = withArtist.maxOf { it.second }
+                withArtist.filter { it.second == bestArtistScore }
+            } else {
+                withoutArtistExact.take(1)
+            }
 
             return chosen.flatMap { (s, _, matchedTitle) ->
+                val artistsJson = s.optJSONArray("artists")
+                val hasArtist = (0 until (artistsJson?.length() ?: 0)).any { i ->
+                    !artistsJson?.optJSONObject(i)?.optString("name").isNullOrBlank()
+                }
                 val themes = s.optJSONArray("animethemes")
                 (0 until (themes?.length() ?: 0)).mapNotNull { i ->
                     val t = themes!!.getJSONObject(i)
@@ -224,7 +261,8 @@ object AnimeThemesApi {
                         sequence = if (t.isNull("sequence")) null else t.optInt("sequence"),
                         slug = t.optString("slug"),
                         thumbnail = pickThumbnail(animeObj),
-                        songTitle = matchedTitle.ifBlank { song.title }
+                        songTitle = matchedTitle.ifBlank { song.title },
+                        artistFallback = !hasArtist
                     )
                 }
             }.distinct()

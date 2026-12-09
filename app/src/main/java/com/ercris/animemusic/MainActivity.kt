@@ -509,6 +509,42 @@ private fun ResultScreen(r: UiState.Result, onBack: () -> Unit, onOpenLibrary: (
             }
         }
 
+        if (main?.artistFallback == true) {
+            Surface(
+                Modifier.fillMaxWidth(),
+                color = Color(0xFF3B2E1C).copy(alpha = 0.92f),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Color(0xFFFFC66D).copy(alpha = 0.75f))
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Filled.Warning,
+                        contentDescription = null,
+                        tint = Color(0xFFFFC66D),
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.width(9.dp))
+                    Column {
+                        Text(
+                            "Coincidencia con información incompleta",
+                            color = Color(0xFFFFD58A),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                        Text(
+                            "La base de datos de AnimeThemes no contiene el artista de esta canción. " +
+                                "Se ha utilizado el artista identificado por AudD y esta es la mejor coincidencia encontrada.",
+                            color = Color.White,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+        }
+
         StreamingLinks(songTitle = r.song.title, artist = r.song.artist, animeTitle = main?.anime)
 
         Surface(

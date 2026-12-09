@@ -38,3 +38,15 @@
 - **Validación en dispositivo:** pendiente.
 - **Estado:** refactorización en rama `refactor/music-recognition-providers`; no integrada en `main`.
 - **Lección aprendida:** cada motor de reconocimiento debe implementar un contrato común y entregar el mismo modelo `Song`; la consulta AnimeThemes debe permanecer independiente del proveedor que identificó el audio.
+
+## Iteración 60 — 0.60-beta
+- **Objetivo:** recuperar asociaciones de AnimeThemes cuando una canción no tiene créditos de artista y comunicar explícitamente esa limitación.
+- **Hallazgo:** el comparador exigía artista acreditado en todas las coincidencias; por ello descartaba entradas cuyo título coincidía exactamente pero AnimeThemes devolvía la lista de artistas vacía.
+- **Severidad:** media — canciones reconocidas correctamente por AudD podían quedar sin asociación a su anime.
+- **Corrección:** se habilita una excepción únicamente si AnimeThemes no devuelve ningún artista y el título normalizado coincide exactamente. Si existe cualquier artista acreditado, se mantiene la validación estricta contra AudD. Se priorizan coincidencias con artista y, solo si no hay ninguna, se toma la primera entrada sin artista con título exacto.
+- **Interfaz:** se agrega una advertencia en el resultado: “Coincidencia con información incompleta”. Se informa que AnimeThemes no contiene el artista y que se muestra el artista identificado por AudD.
+- **Alcance excluido:** no se cambia AudD, la captura de audio, los enlaces de streaming, la biblioteca ni la navegación.
+- **Pruebas añadidas:** seis pruebas unitarias para título exacto sin artista, normalización Unicode/case/puntuación, título distinto, artista acreditado diferente, sufijo de versión y conservación del rechazo del comparador normal cuando falta artista. La prueba de integración real contra AnimeThemes y el caso Wind — Akeboshi — Naruto siguen pendientes.
+- **Validación CI y dispositivo:** pendiente.
+- **Estado:** implementado en rama `fix/missing-animethemes-artist-fallback`; no integrado en `main`.
+- **Lección aprendida:** la ausencia de metadatos puede tratarse como una excepción acotada, pero nunca debe equipararse a una coincidencia de artista ni permitir aproximaciones por título.

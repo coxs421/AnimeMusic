@@ -6,7 +6,8 @@ import java.util.Locale
 /**
  * Comparación conservadora de títulos AudD/AnimeThemes.
  * 3 = título exacto; 2 = título base sin etiqueta de versión;
- * 1 = similitud por palabras. Todos los niveles requieren artista acreditado.
+ * 1 = similitud por palabras. Este comparador siempre exige artista acreditado;
+ * la excepción de título exacto sin artista se evalúa por separado.
  */
 internal object SongTitleMatcher {
     private val versionTag = Regex(
@@ -74,6 +75,19 @@ internal object SongTitleMatcher {
         val similarity = overlap.size.toDouble() / union.size.toDouble()
         return if (similarity >= 0.80) 1 else null
     }
+
+    /**
+     * Excepción controlada: solo acepta título normalizado exacto cuando AnimeThemes
+     * no entrega ningún crédito de artista. No permite similitud ni sufijos normalizados.
+     */
+    fun isExactTitleWithoutArtist(
+        requestedTitle: String,
+        candidateTitle: String,
+        candidateArtists: List<String>
+    ): Boolean =
+        candidateArtists.isEmpty() &&
+            normalize(requestedTitle).isNotBlank() &&
+            normalize(requestedTitle) == normalize(candidateTitle)
 
     // Variantes de romanización observadas en los créditos de este tema:
     // AudD: KISIDA KYODAN & THE AKEBOSI ROCKETS
